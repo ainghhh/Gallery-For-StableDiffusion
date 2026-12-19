@@ -23,13 +23,14 @@ def _app_dir():
 
 
 # 程序版本（更新检查用；发版时改这里，前端版本标签也读它）
-VERSION = "1.3.16"
+VERSION = "1.4.0"
 
 APP_DIR = _app_dir()
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
 
 DEFAULTS = {
-    "comfy_output": "",      # ComfyUI 输出目录
+    "comfy_root": "",        # ComfyUI 根目录（用户首次选一次；comfy_output 从它派生）
+    "comfy_output": "",      # ComfyUI 输出目录（可留空；留空时 = comfy_root\output）
     "webui_root": "",        # SD WebUI 根目录（可选）
     "data_dir": "",          # 画师库数据目录（可选，留空则用内置/自下')
     "port": 0,               # 0 = 自动挑一个空闲端口

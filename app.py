@@ -126,8 +126,15 @@ def acquire_single_instance():
         from ctypes import wintypes
         k32 = ctypes.windll.kernel32
         k32.CreateMutexW.restype = wintypes.HANDLE
+        # 互斥体按安装目录区分：正式版与演示副本可同时运行
+        try:
+            import hashlib
+            _tag = hashlib.md5(os.path.abspath(APP_DIR).lower().encode("utf-8")).hexdigest()[:10]
+        except Exception:
+            _tag = "default"
+        _mname = "Local\\Gallery4ComfyUI_SingleInstance_" + _tag
         h = k32.CreateMutexW(None, wintypes.BOOL(True),
-                             ctypes.c_wchar_p("Global\\Gallery4ComfyUI_SingleInstance"))
+                             ctypes.c_wchar_p(_mname))
         ERR_ALREADY_EXISTS = 183
         if k32.GetLastError() == ERR_ALREADY_EXISTS:
             return False, h
@@ -234,7 +241,15 @@ def main():
         def save(self, comfy, webui, data):
             try:
                 c = CFG.load()
-                c["comfy_output"] = (comfy or "").strip()
+                v = (comfy or "").strip()
+                import os as _os
+                # 用户选的是「ComfyUI 根目录」→ 派生 output；也兼容直接选 output 目录
+                if v and _os.path.basename(v.rstrip("\\/")).lower() == "output":
+                    c["comfy_root"] = _os.path.dirname(v.rstrip("\\/"))
+                    c["comfy_output"] = v
+                else:
+                    c["comfy_root"] = v
+                    c["comfy_output"] = _os.path.join(v, "output") if v else ""
                 c["webui_root"] = (webui or "").strip()
                 c["data_dir"] = (data or "").strip()
                 c["first_run"] = False

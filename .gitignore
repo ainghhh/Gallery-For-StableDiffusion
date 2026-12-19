@@ -49,3 +49,7 @@ _build/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 打包输出的两个目录（本地构建产物）
+Gallery4ComfyUI/
+Gallery4ComfyUI-portable/

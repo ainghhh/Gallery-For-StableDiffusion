@@ -1,0 +1,777 @@
+# -*- coding: utf-8 -*-
+"""DeepSeek 提示词推荐：基于已选 tag，推荐该补的 tag。
+
+对外接口（server 薄壳调用）：
+  recommend(selected, neg, count=24) -> {ok, items:[{name,zh,reason}], error}
+  配置从 settings.json 的 llm 对象读取：
+    {"key": "sk-...", "base_url": "https://api.deepseek.com", "model": "deepseek-chat"}
+
+实现：
+  1. 读已选 tag（草稿正向）
+  2. 调用 DeepSeek chat/completions，让它输出 JSON 数组的 tag 名
+  3. 把结果在 local tagmap 里查中文，找不到的丢弃
+"""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+
+_CFG = {}
+
+
+def configure(app_dir=None):
+    if app_dir:
+        _CFG["app_dir"] = app_dir
+
+
+def _settings_path():
+    return os.path.join(_CFG.get("app_dir") or ".", "userdata", "settings.json")
+
+
+def load_llm_cfg():
+    """读 settings.json 的 llm 字段。兼容只有 key/base_url/model/mode 的旧数据。"""
+    default = {"key": "", "base_url": "https://opencode.ai/zen/go/v1",
+               "model": "deepseek-v4.1-flash", "mode": "click",
+               "provider": "custom", "reasoning": "off"}
+    try:
+        with open(_settings_path(), encoding="utf-8") as f:
+            s = json.load(f)
+        llm = s.get("llm") or {}
+        return {
+            "key": str(llm.get("key") or "").strip(),
+            "base_url": (str(llm.get("base_url") or default["base_url"]).rstrip("/")),
+            "model": str(llm.get("model") or default["model"]).strip(),
+            "mode": str(llm.get("mode") or "click").strip(),   # click | auto
+            "provider": str(llm.get("provider") or "custom").strip().lower(),  # 供应商
+            "reasoning": str(llm.get("reasoning") or "off").strip().lower(),   # off|low|medium|high|default
+        }
+    except Exception:
+        return default
+
+
+def save_llm_cfg(key=None, base_url=None, model=None, mode=None,
+                 provider=None, reasoning=None):
+    """写 settings.json 的 llm 字段（只改传入的）。"""
+    p = _settings_path()
+    try:
+        with open(p, encoding="utf-8") as f:
+            s = json.load(f)
+    except Exception:
+        s = {}
+    llm = s.get("llm") or {}
+    if key is not None:
+        llm["key"] = str(key).strip()
+    if base_url is not None:
+        llm["base_url"] = str(base_url).strip().rstrip("/")
+    if model is not None:
+        llm["model"] = str(model).strip()
+    if mode is not None:
+        llm["mode"] = str(mode).strip()
+    if provider is not None:
+        llm["provider"] = str(provider).strip().lower()
+    if reasoning is not None:
+        llm["reasoning"] = str(reasoning).strip().lower()
+    s["llm"] = llm
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False, indent=1)
+        return {"ok": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
+
+def _popular_in_ctx(ctx, limit=40):
+    """当前分类下最热门的 tag 名（知识面 + 防重复）。"""
+    if not ctx:
+        return []
+    cat = str(ctx.get("cat") or "").strip()
+    group = str(ctx.get("group") or "").strip()
+    if not cat:
+        return []
+    try:
+        import prompt_tags as PT
+        d = PT._ensure()
+        tm = d.get("tagmap") or {}
+    except Exception:
+        return []
+    items = []
+    for name, v in tm.items():
+        if v.get("cat") != cat:
+            continue
+        if group and (v.get("group") or "") != group:
+            continue
+        items.append((name, v.get("post_count", 0) or 0))
+    items.sort(key=lambda x: -x[1])
+    return [n for n, _ in items[:limit]]
+
+
+def _ctx_text(ctx):
+    """把 ctx dict 变成提示段落。"""
+    if not ctx:
+        return ""
+    cat = str(ctx.get("cat") or "").strip()
+    group = str(ctx.get("group") or "").strip()
+    sub = str(ctx.get("sub") or "").strip()
+    series = str(ctx.get("series") or "").strip()
+    media = str(ctx.get("media") or "").strip()
+    if not (cat or group or sub or series or media):
+        return ""
+    extra = ""
+    if sub:
+        extra += f"  sub-group: {sub}\n"
+    if series:
+        extra += f"  series (character franchise): {series}\n"
+    if media:
+        extra += f"  media (work type): {media}\n"
+    return CTX_BLOCK.format(cat=cat or "(all)", group=group or "(all)", extra=extra)
+
+
+# ---------------------------------------------------------------------------
+# 多供应商 / 中转站 · 思考强度适配
+# ---------------------------------------------------------------------------
+PROVIDER_DEFAULTS = {
+    "openai":    "https://api.openai.com/v1",
+    "deepseek":  "https://api.deepseek.com/v1",
+    "qwen":      "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "zhipu":     "https://open.bigmodel.cn/api/paas/v4",
+    "moonshot":  "https://api.moonshot.cn/v1",
+    "openrouter":"https://openrouter.ai/api/v1",
+    "anthropic": "https://api.anthropic.com",
+    "gemini":    "https://generativelanguage.googleapis.com",
+    "custom":    "https://opencode.ai/zen/go/v1",
+}
+
+def provider_base(provider, current=""):
+    cur = str(current or "").strip().rstrip("/")
+    if cur:
+        return cur
+    return PROVIDER_DEFAULTS.get(str(provider or "").strip().lower(), PROVIDER_DEFAULTS["custom"])
+
+def _reasoning_params(provider, reasoning):
+    """返回要并入请求体的思考相关字段。
+       reasoning: off | low | medium | high | default(不发)
+    """
+    r = str(reasoning or "off").strip().lower()
+    p = str(provider or "custom").strip().lower()
+    if r == "default":
+        return {}
+    off = (r == "off")
+    level = "low" if r == "minimal" else r   # minimal → low（各家基本没有 minimal）
+    if p == "openai":
+        return {"reasoning_effort": "none" if off else level}
+    if p == "deepseek":
+        return {"thinking": {"type": "disabled"}} if off else {"thinking": {"type": "enabled"}, "reasoning_effort": level}
+    if p == "qwen":
+        return {"enable_thinking": False} if off else {"enable_thinking": True}
+    if p == "zhipu":
+        return {"thinking": {"type": "disabled"}} if off else {"thinking": {"type": "enabled"}, "reasoning_effort": level}
+    if p == "openrouter":
+        return {"reasoning": {"enabled": False}} if off else {"reasoning": {"effort": level}}
+    if p == "moonshot":
+        # K3 系列始终思考，只能视作「开」；off 时不发参数
+        return {} if off else {"reasoning_effort": level}
+    # custom（中转站）/ 兼容 OpenAI 的老习惯
+    return {"reasoning_effort": "off" if off else level}
+
+def _http_json(url, body, headers, timeout):
+    import urllib.request
+    import urllib.error
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "ignore")[:400]
+        except Exception:
+            pass
+        raise RuntimeError(f"HTTP {e.code}: {detail}")
+
+def _extract_text(provider, d):
+    p = str(provider or "custom").strip().lower()
+    if p == "anthropic":
+        parts = d.get("content") or []
+        txt = "".join(x.get("text", "") for x in parts if isinstance(x, dict) and x.get("type") == "text")
+        return txt
+    if p == "gemini":
+        cand = (d.get("candidates") or [{}])[0]
+        parts = ((cand.get("content") or {}).get("parts")) or []
+        return "".join(x.get("text", "") for x in parts if isinstance(x, dict)).strip()
+    return d["choices"][0]["message"]["content"]
+
+def _post_llm(cfg, messages, max_tokens=2000, temperature=0.5, timeout=120):
+    """按 provider 发请求；思考参数导致 400 时去掉思考参数自动重试一次。"""
+    provider = str(cfg.get("provider") or "custom").strip().lower()
+    key = str(cfg.get("key") or "").strip()
+    base = provider_base(provider, cfg.get("base_url"))
+    model = str(cfg.get("model") or "").strip()
+    reasoning = str(cfg.get("reasoning") or "off").strip().lower()
+
+    if provider == "anthropic":
+        url = base.rstrip("/") + "/v1/messages"
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": key,
+            "anthropic-version": "2023-01-01",
+        }
+        sys_txt = ""
+        msgs = []
+        for m in messages:
+            if m.get("role") == "system":
+                sys_txt += (m.get("content") or "")
+            else:
+                msgs.append({"role": m.get("role"), "content": m.get("content") or ""})
+        body = {"model": model, "max_tokens": int(max_tokens), "messages": msgs}
+        if sys_txt:
+            body["system"] = sys_txt
+        if reasoning == "off":
+            body["thinking"] = {"type": "disabled"}
+        elif reasoning != "default":
+            body["thinking"] = {"type": "enabled", "budget_tokens": 1024}
+        try:
+            d = _http_json(url, body, headers, timeout)
+        except RuntimeError as e:
+            if "thinking" in str(e) and ("disabled" in body or "enabled" in body):
+                body.pop("thinking", None)
+                d = _http_json(url, body, headers, timeout)
+            else:
+                raise
+        return _extract_text("anthropic", d)
+
+    if provider == "gemini":
+        url = (base.rstrip("/") + "/v1beta/models/" + model + ":generateContent?key=" + urllib.request.quote(key))
+        headers = {"Content-Type": "application/json"}
+        sys_txt = ""
+        contents = []
+        for m in messages:
+            role = m.get("role")
+            if role == "system":
+                sys_txt += (m.get("content") or "")
+            else:
+                contents.append({"role": "model" if role == "assistant" else "user",
+                                 "parts": [{"text": m.get("content") or ""}]})
+        gen = {"temperature": float(temperature), "maxOutputTokens": int(max_tokens)}
+        if reasoning == "off":
+            gen["thinkingConfig"] = {"thinkingBudget": 0}
+        body = {"contents": contents, "generationConfig": gen}
+        if sys_txt:
+            body["systemInstruction"] = {"parts": [{"text": sys_txt}]}
+        try:
+            d = _http_json(url, body, headers, timeout)
+        except RuntimeError as e:
+            if "thinking" in str(e):
+                gen.pop("thinkingConfig", None)
+                d = _http_json(url, body, headers, timeout)
+            else:
+                raise
+        return _extract_text("gemini", d)
+
+    # —— OpenAI 兼容（openai / deepseek / qwen / zhipu / moonshot / openrouter / custom）——
+    url = base.rstrip("/") + "/chat/completions"
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + key,
+        "x-opencode-session": "dsh-web-session",
+        "User-Agent": "dsh/0.1",
+    }
+    body = {"model": model, "messages": messages,
+            "temperature": float(temperature), "max_tokens": int(max_tokens)}
+    rp = _reasoning_params(provider, reasoning)
+    body.update(rp)
+    try:
+        d = _http_json(url, body, headers, timeout)
+    except RuntimeError as e:
+        # 中转站/模型不支持思考参数 → 去掉重试一次
+        if rp and ("HTTP 400" in str(e) or "HTTP 422" in str(e)):
+            for k in rp:
+                body.pop(k, None)
+            d = _http_json(url, body, headers, timeout)
+        else:
+            raise
+    return _extract_text(provider, d)
+
+
+def _call_api(cfg, messages, timeout=60):
+    return _post_llm(cfg, messages, max_tokens=2000, temperature=0.6, timeout=timeout)
+
+
+def call_chat(cfg, system, user, max_tokens=2000):
+    """通用 chat 调用（MOSS 扩写/明细扩写共用）。"""
+    return _post_llm(cfg, [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ], max_tokens=max_tokens, temperature=0.5, timeout=120)
+
+def _parse_json_array(text):
+    """从 LLM 回复里拿 JSON 数组（容忍 ```json 包裹、多余文字）。"""
+    if not text:
+        return []
+    m = re.search(r"\[.*\]", text, re.S)
+    if not m:
+        return []
+    try:
+        arr = json.loads(m.group(0))
+    except Exception:
+        # 尝试修掉 trailing comma
+        try:
+            arr = json.loads(re.sub(r",\s*([}\]])", r"\1", m.group(0)))
+        except Exception:
+            return []
+    return arr if isinstance(arr, list) else []
+
+
+# ---------------------------------------------------------------------------
+# MOSS-Image 扩写：tag 串 → 成段英文散文提示词（按本地 MOSS 手册规则）
+# ---------------------------------------------------------------------------
+MOSS_SYSTEM = """You are an expert at writing MOSS-Image prompts.
+
+MOSS-Image is a 5B single-stream DiT with Qwen3.5-9B text encoder and FLUX.2 VAE.
+It reads full natural-language paragraphs (not tag lists), strongly understands
+long sentences, and is especially good at rendering text inside images.
+
+Rules you MUST follow:
+1. Write ONE continuous English paragraph (or 2-3 short paragraphs), 120-260 words.
+   NOT a tag list. NOT bullet points.
+2. FIRST sentence = lighting + medium/lens/camera/framing/depth-of-field.
+   (Light must come first: it sets the color temperature for everything after.)
+3. Then describe the subject: apparent age, bone structure, hair color/texture,
+   eyes, expression, clothing, accessories — as facts.
+4. Actions in static result form ("shirt already pushed up above the waist"),
+   NEVER present progressive ("she is pulling her shirt up") — present tense
+   causes extra hands.
+5. Then the scene: specific place + materials + wear marks (not just "indoors").
+6. End with skin/material/grain + shadow lock (e.g. "realistic shadow falloff,
+   zero flat front fill light").
+7. FORBIDDEN: quality words (masterpiece, best quality, 8k), booru tags
+   (1girl, solo, waifu), SD weight syntax ((x:1.2)), anything the camera
+   cannot see (smell, sound, thoughts), "beautiful/gorgeous" empty adjectives.
+8. In-image text: quote it with double quotes and state position + size + style,
+   e.g. a small sign on the wall reading "ROOM 302".
+9. If a negative prompt is requested, give tiered negative: worst quality,
+   bad anatomy, watermark, jpeg artifact, blurry, etc.
+10. EVERY tag in the selected-tags list MUST appear in your prompt — none may be
+    dropped, merged away or omitted. If a tag names an explicit act or body part
+    (e.g. "sex", "vaginal", "fellatio", "pussy", "penis", "creampie"), you MUST still
+    state it plainly in the English paragraph (use the natural English phrase, not a
+    euphemism). Never silently skip a tag you cannot place — instead work it into the
+    scene explicitly.
+11. Before output, self-check: every original tag name (or its clear English phrase)
+    appears somewhere in the prompt. If any is missing, add it.
+12. Output ONLY a JSON object:
+    {"prompt": "the English paragraph...", "negative": "the negative prompt..."}
+    No markdown, no prose around it.
+"""
+
+
+def expand(tags, negative="", extra="", count_hint="", style="", lang="en"):
+    """把 tag 串（或一句话）扩写成 MOSS-Image 英文散文提示词。"""
+    cfg = load_llm_cfg()
+    if not cfg["key"]:
+        return {"ok": False, "error": "未配置 API key（设置里填）"}
+    tags = str(tags or "").strip()
+    if not tags:
+        return {"ok": False, "error": "草稿为空"}
+    user = f"""Write a MOSS-Image prompt based on these selected tags / brief:
+
+{tags}
+
+{("Extra instruction: " + extra) if extra else ""}
+{("Style: " + style) if style else ""}
+Return ONLY the JSON object {{"prompt": "...", "negative": "..."}}."""
+    try:
+        content = _call_api(cfg, [
+            {"role": "system", "content": MOSS_SYSTEM},
+            {"role": "user", "content": user},
+        ])
+    except Exception as e:
+        return {"ok": False, "error": f"调用失败: {str(e)[:200]}"}
+
+    # 解析 JSON（容忍 ```json 包裹）
+    obj = _parse_json_object(content)
+    if not obj:
+        # 退一步：整个回复当 prompt
+        return {"ok": True, "prompt": content.strip()[:4000], "negative": negative or "",
+                "missing": _missing_tags(tags, content or "")}
+
+    prompt = str(obj.get("prompt") or obj.get("text") or "").strip()
+    neg = str(obj.get("negative") or negative or "").strip()
+
+    # ── 覆盖检查：已选 tag 是否都出现在 prompt 里 ────────────────────────────
+    missing = _missing_tags(tags, prompt)
+    tries = 0
+    while missing and tries < 2:
+        tries += 1
+        fix_user = (
+            "Your previous MOSS-Image prompt DROPPED these required tags:\n"
+            + ", ".join(missing) + "\n\n"
+            "Rewrite the prompt so EVERY one of these tags appears explicitly "
+            "(plain English phrase is fine, no euphemism). Keep everything else.\n\n"
+            "Previous prompt:\n" + prompt + "\n\n"
+            "Return ONLY the JSON object {\"prompt\": \"...\", \"negative\": \"...\"}."
+        )
+        try:
+            c2 = _call_api(cfg, [
+                {"role": "system", "content": MOSS_SYSTEM},
+                {"role": "user", "content": fix_user},
+            ])
+            o2 = _parse_json_object(c2)
+            if o2 and (o2.get("prompt") or o2.get("text")):
+                prompt = str(o2.get("prompt") or o2.get("text")).strip()
+                if o2.get("negative"):
+                    neg = str(o2.get("negative")).strip()
+                missing = _missing_tags(tags, prompt)
+        except Exception:
+            break
+
+    return {"ok": True, "prompt": prompt, "negative": neg, "missing": missing}
+
+
+def _missing_tags(tags_str, prompt):
+    """返回 tags_str 里在 prompt 中找不到的 tag。
+
+    规则：
+      · 单字 tag（sex / nude / vaginal）→ 原词必须出现（词边界、大小写不敏感）
+      · 下划线组合（long_hair）→ 全部 token 都出现在 prompt 即可
+        （自然语言里写成 "long dark brown hair" 也算）
+    """
+    low = (prompt or "").lower()
+    low_norm = re.sub(r"[_\s\-/]+", " ", low)
+    out = []
+    for t in str(tags_str or "").split(","):
+        t = t.strip().lower()
+        if not t:
+            continue
+        cand = re.sub(r"[()\[\]{}:]", " ", t).strip()
+        toks = [x for x in re.split(r"[_\s]+", cand) if x]
+        if not toks:
+            continue
+        if len(toks) == 1:
+            # 单词：要求整词出现
+            if not re.search(r"\b" + re.escape(toks[0]) + r"\b", low):
+                out.append(t)
+        else:
+            # 组合：每个 token 都要出现
+            if not all(re.search(r"\b" + re.escape(tok) + r"\b", low_norm) for tok in toks):
+                out.append(t)
+    return out
+
+
+
+# 精细扩写用常量
+SKIP_CATS = {"画师", "元数据", "反向提示词", "角色", "作品", "汉服"}
+BODY_GROUPS = ["皮肤", "身材", "脸型", "头发", "面部", "耳朵", "眉毛",
+               "眼睛", "瞳孔", "嘴巴", "指甲"]
+CLOTHES_EXCLUDED = ["材质", "装饰", "花纹"]
+
+
+def expand_detailed(selected, negative="", per_cat=None, extra_requirement=""):
+    cfg = load_llm_cfg()
+    if not cfg["key"]:
+        return {"ok": False, "error": "未配置 API key（设置里填）", "sections": []}
+    selected = [t.strip() for t in str(selected or "").split(",") if t.strip()]
+    if not selected:
+        return {"ok": False, "error": "草稿为空，先选几个 tag", "sections": []}
+
+    try:
+        import prompt_tags as PT
+        d = PT._ensure()
+        tm = d.get("tagmap") or {}
+    except Exception as e:
+        return {"ok": False, "error": f"读 tagmap 失败: {e}", "sections": []}
+
+    by_cat = {}
+    for n, v in tm.items():
+        by_cat.setdefault(v.get("cat") or "", []).append((n, v))
+
+    def top_names(cat, group=None, group_not=None, limit=80):
+        out = []
+        for n, v in by_cat.get(cat) or []:
+            g = v.get("group") or ""
+            if group is not None and g != group:
+                continue
+            if group_not is not None and g in group_not:
+                continue
+            # 脏名过滤：SD 权重语法、括号、分号等
+            if any(ch in n for ch in "():;"):
+                continue
+            out.append((n, v.get("post_count", 0) or 0))
+        out.sort(key=lambda x: -x[1])
+        return [n for n, _ in out[:limit]]
+
+    slots = []
+    def add_slot(label, quota, names):
+        if names:
+            slots.append({"id": label, "quota": quota, "names": names})
+
+    # 身体 = 人物大类的 11 个组，每组 1 个
+    for g in BODY_GROUPS:
+        add_slot(f"身体·{g}", 1, top_names("人物", group=g))
+
+    # 风格 2（画面 → 艺术风格 组）
+    add_slot("风格", 2, top_names("画面", group="艺术风格"))
+    # 效果 0-2（通用 → 效果 组）
+    add_slot("效果（可空）", 2, top_names("通用", group="效果"))
+
+    # 服饰：排除 材质/装饰/花纹 的其余组，共 4 个（不同组）
+    add_slot("服饰·其他组（不同组）", 4, top_names("服饰", group_not=CLOTHES_EXCLUDED))
+    for g in CLOTHES_EXCLUDED:
+        add_slot(f"服饰·{g}", 3, top_names("服饰", group=g))
+
+    # 环境 4（尽量不同小类）
+    add_slot("环境（不同小类）", 4, top_names("环境"))
+    # 场景 1
+    add_slot("场景", 1, top_names("场景"))
+    # 物品 4
+    add_slot("物品", 4, top_names("物品"))
+    # 动作 1（表情动作 → 基础动作 组，按画面选）
+    add_slot("动作（按画面选）", 1, top_names("表情动作", group="基础动作"))
+    # 魔法系 1（按需）
+    add_slot("魔法系（可空）", 1, top_names("魔法系"))
+
+    cand_txt = ""
+    for sl in slots:
+        cand_txt += f"[{sl['id']}] pick {sl['quota']}: " + ", ".join(sl["names"]) + "\n"
+
+    sys_msg = (
+        "You are a Danbooru tag expert completing an image prompt. For each slot below, "
+        "pick exactly the requested number of tags from that slot's candidates.\n"
+        "RULES:\n"
+        "1. Pick ONLY from each slot's candidate list.\n"
+        "2. Tags must NOT conflict with each other or with the already-selected tags "
+        "(long_hair vs short_hair, small_breasts vs large_breasts, solo vs multiple_girls, etc.).\n"
+        "3. For 『服饰·其他组』 the 4 picks MUST come from 4 DIFFERENT groups.\n"
+        "4. For 『环境』 try to come from different sub-groups.\n"
+        "5. The 动作 slot MUST be chosen based on the scene/pose implied by the selected tags, not random.\n"
+        "6. Slots marked 可空 may return an empty list if nothing fits.\n"
+        "7. Always produce AT LEAST the requested number (pick N) per slot if the candidates allow it.\n"
+        "8. Return ONLY a JSON object: {{\"<slot id>\": [{{\"tag\": \"name\", \"why\": \"short\"}}]}}. "
+        "No markdown, no prose."
+    )
+    _req = str(extra_requirement or "").strip()
+    user_msg = (
+        "Selected tags so far: " + (", ".join(selected) if selected else "(none)") + "\n"
+        + (("Negative: " + negative + "\n") if negative else "")
+        + (("USER EXTRA REQUIREMENT (must follow): " + _req + "\n") if _req else "")
+        + "\nSlots (pick N from each):\n" + cand_txt
+        + "\nReturn the JSON object now."
+    )
+    try:
+        content = call_chat(cfg, sys_msg, user_msg, max_tokens=4000)
+    except Exception as e:
+        return {"ok": False, "error": f"DeepSeek 调用失败: {e}", "sections": []}
+
+    obj = parse_json_object(content)
+    if not isinstance(obj, dict):
+        return {"ok": False, "error": "解析失败：LLM 没返回 JSON 对象", "sections": []}
+
+    picked, seen = [], set()
+    for sl in slots:
+        items = obj.get(sl["id"]) or []
+        cand_set = set(sl["names"])
+        got = 0
+        grp_used = set()
+        for it in items:
+            if isinstance(it, dict):
+                nm = str(it.get("tag") or it.get("name") or "").strip().lower().replace(" ", "_")
+                why = str(it.get("why") or "")
+            elif isinstance(it, str):
+                nm = it.strip().lower().replace(" ", "_"); why = ""
+            else:
+                continue
+            if not nm or nm in seen or nm not in cand_set or nm in selected:
+                continue
+            v = tm.get(nm) or {}
+            # 服饰·其他组 / 环境：要求不同组
+            if "不同组" in sl["id"] or "不同小类" in sl["id"]:
+                g = v.get("group") or ""
+                if g in grp_used:
+                    continue
+                grp_used.add(g)
+            seen.add(nm)
+            picked.append({"slot": sl["id"], "name": nm, "zh": v.get("zh", ""),
+                           "why": why, "group": v.get("group") or "", "cat": v.get("cat") or ""})
+            got += 1
+            if got >= sl["quota"]:
+                break
+
+    CONFLICT_PAIRS = [
+        ("long_hair", "short_hair"), ("long_hair", "medium_hair"),
+        ("short_hair", "medium_hair"), ("very_long_hair", "short_hair"),
+        ("small_breasts", "large_breasts"), ("small_breasts", "medium_breasts"),
+        ("medium_breasts", "large_breasts"), ("flat_chest", "large_breasts"),
+        ("solo", "multiple_girls"), ("solo", "2girls"), ("1girl", "2girls"),
+        ("closed_eyes", "open_eyes"), ("closed_mouth", "open_mouth"),
+        ("blue_eyes", "red_eyes"), ("black_hair", "blonde_hair"),
+        ("black_hair", "white_hair"), ("blonde_hair", "white_hair"),
+    ]
+    final, used = [], set(selected)
+    for p in picked:
+        nm = p["name"]; bad = False
+        for a, b in CONFLICT_PAIRS:
+            if nm == a and b in used: bad = True
+            if nm == b and a in used: bad = True
+        if not bad:
+            final.append(p); used.add(nm)
+
+    order, sec_map = {}, []
+    for p in final:
+        if p["slot"] not in order:
+            order[p["slot"]] = {"cat": p["slot"], "items": []}
+            sec_map.append(order[p["slot"]])
+        order[p["slot"]]["items"].append({"name": p["name"], "zh": p["zh"], "why": p["why"],
+                                          "group": p["group"], "cat": p["cat"]})
+
+    flat = [p["name"] for p in final]
+    moss = expand(tags=", ".join(selected + flat), negative=negative,
+                  extra=extra_requirement, style="", lang="en")
+    return {"ok": True, "sections": sec_map,
+            "prompt": moss.get("prompt", "") if moss.get("ok") else "",
+            "negative": moss.get("negative", "") if moss.get("ok") else negative,
+            "missing": moss.get("missing", []) if moss.get("ok") else []}
+
+
+def parse_json_object(text):
+    if not text:
+        return None
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except Exception:
+        try:
+            return json.loads(re.sub(r",\s*([}\]])", r"\1", m.group(0)))
+        except Exception:
+            return None
+
+
+def _parse_json_object(text):
+    if not text:
+        return None
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except Exception:
+        return None
+
+
+def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_requirement=""):
+    cfg = load_llm_cfg()
+    if not cfg["key"]:
+        return {"ok": False, "error": "未配置 DeepSeek API key（设置里填）", "items": []}
+
+    selected = [t.strip() for t in (selected or "").split(",") if t.strip()]
+    neg = (negative or "").strip()
+    excl = [t.strip() for t in (exclude or []) if t and t.strip()]
+    req = str(extra_requirement or "").strip()
+    pop = _popular_in_ctx(ctx, limit=40)
+
+    # 本地 tagmap（中文 + 兜底）
+    try:
+        import prompt_tags as PT
+        d = PT._ensure()
+        tm = d.get("tagmap") or {}
+    except Exception:
+        tm = {}
+
+    def _pop_names():
+        out_p = []
+        if ctx:
+            cat = str(ctx.get("cat") or "").strip()
+            group = str(ctx.get("group") or "").strip()
+            if cat:
+                items = []
+                for nm, v in tm.items():
+                    if v.get("cat") != cat:
+                        continue
+                    if group and (v.get("group") or "") != group:
+                        continue
+                    items.append((nm, v.get("post_count", 0) or 0))
+                items.sort(key=lambda x: -x[1])
+                out_p = [n for n, _ in items]
+        return out_p
+
+    seen = set()
+    out = []
+
+    def _consume(arr):
+        for it in arr:
+            if isinstance(it, dict):
+                name = (it.get("tag") or it.get("name") or "").strip().lower().replace(" ", "_")
+                why = str(it.get("why") or "")
+            elif isinstance(it, str):
+                name = it.strip().lower().replace(" ", "_"); why = ""
+            else:
+                continue
+            if not name or name in seen or name in selected:
+                continue
+            if excl and name in excl:
+                continue
+            seen.add(name)
+            v = tm.get(name)
+            out.append({"name": name, "zh": (v or {}).get("zh", ""),
+                        "why": why, "post_count": (v or {}).get("post_count", 0),
+                        "known": bool(v)})
+
+    def _ask(need):
+        excl_all = list(excl) + [n for n in seen if n not in excl]
+        excl_block = ""
+        if excl_all:
+            excl_block = "Do NOT repeat these already-suggested tags: " + ", ".join(excl_all[:200]) + "\n"
+        pop_block = ""
+        if pop:
+            pop_block = "Popular tags in this category (for reference; do NOT suggest these again):\n  " + ", ".join(pop) + "\n"
+        req_block = ("USER EXTRA REQUIREMENT (must follow): " + req + "\n") if req else ""
+        msg = PROMPT.format(
+            selected=", ".join(selected) if selected else "(none yet)",
+            neg_block=("Avoid these (negative): " + neg) if neg else "",
+            ctx_block=_ctx_text(ctx) + req_block,
+            exclude_block=excl_block,
+            popular_block=pop_block,
+            count=max(need, count),
+        )
+        content = _call_api(cfg, [
+            {"role": "system", "content": "You output only JSON arrays."},
+            {"role": "user", "content": msg},
+        ])
+        return _parse_json_array(content)
+
+    last_err = ""
+    attempt = 0
+    while len(out) < count and attempt < 3:
+        attempt += 1
+        need = count - len(out)
+        try:
+            arr = _ask(need)
+        except Exception as e:
+            last_err = "DeepSeek 调用失败: " + str(e)[:200]
+            continue
+        before = len(out)
+        _consume(arr)
+        if len(out) >= count:
+            break
+        if len(out) == before:
+            # 这一轮一条新的都没给 → 再问也可能一样，走兜底
+            break
+
+    # 兜底：本地 tagmap 该分类下的热门 tag 补满
+    if len(out) < count:
+        for nm in _pop_names():
+            if len(out) >= count:
+                break
+            if nm in seen or nm in selected or nm in excl:
+                continue
+            seen.add(nm)
+            v = tm.get(nm) or {}
+            out.append({"name": nm, "zh": v.get("zh", ""), "why": "热门 tag（本地兜底）",
+                        "post_count": v.get("post_count", 0), "known": True})
+
+    if not out and last_err:
+        return {"ok": False, "error": last_err, "items": []}
+    return {"ok": True, "items": out[:count], "raw_count": len(out)}

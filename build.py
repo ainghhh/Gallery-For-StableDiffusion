@@ -43,6 +43,11 @@ DATAS = [
     (os.path.join(ROOT, "src", "config.py"), "src"),
     # 系统音频节拍采集（WASAPI 回环）—— 不带上「跟音乐」模式就没法用
     (os.path.join(ROOT, "src", "audio_beat.py"), "src"),
+    # LoRA 资料（读 weilin-info.json）—— 运行时动态 import，静态分析可能漏
+    (os.path.join(ROOT, "src", "lora_info.py"), "src"),
+    # 提示词标签库
+    (os.path.join(ROOT, "src", "prompt_tags.py"), "src"),
+    (os.path.join(ROOT, "src", "llm_recommend.py"), "src"),
     # 窗口图标也要打进产物（运行时读）
     (os.path.join(ROOT, "app.ico"), "."),
 ]
@@ -73,6 +78,11 @@ ARGS = [
     # cffi 的后端模块也是动态导入的
     "--collect-submodules", "cffi",
 ]
+
+if "lora_info" not in HIDDEN:
+    HIDDEN.append("lora_info")
+if "llm_recommend" not in HIDDEN:
+    HIDDEN.append("llm_recommend")
 
 for m in HIDDEN:
     ARGS += ["--hidden-import", m]

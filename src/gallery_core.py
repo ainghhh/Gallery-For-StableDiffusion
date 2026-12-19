@@ -80,6 +80,7 @@ def _data_file(name):
 
 _indexes = {}          # source -> {entries: [...], ready: bool, total: int, scanned: int}
 _indexes_lock = threading.Lock()
+_LOADED_BY = {}   # 诊断：记录哪个源是被谁触发加载的
 _favs = None
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
@@ -103,6 +104,7 @@ def load_settings():
         d = {}
     d.setdefault("artist_format", DEFAULT_ARTIST_FORMAT)
     d.setdefault("scan_mode", "incremental")  # incremental=每次进来只看新增；full=每次全量重建
+    d.setdefault("turbo", False)   # 极速模式：一次只加载一页，内存占用最低
     return d
 
 
@@ -125,6 +127,8 @@ def save_settings(webui_root=None, extra=None):
             continue
         if k == "artist_format":
             v = str(v) if str(v) in ("anima", "illustrious", "noobai", "nai") else DEFAULT_ARTIST_FORMAT
+        if k == "turbo":
+            v = bool(v)
         if k == "scan_mode":
             v = str(v) if str(v) in ("incremental", "full") else "incremental"
         cur[k] = v
@@ -1120,6 +1124,12 @@ def start_scan(source, force=False, refresh=False):
     两者都没有 -> 启动后台线程扫描。force=True 时删除缓存全量重建。
     refresh=True 时即使内存/缓存已就绪，也启动后台增量扫描
     （_scan_directory 复用缓存中未变化文件，仅解析新文件，速度快）。"""
+    try:
+        import traceback as _tb
+        _st = "".join(_tb.format_stack()[-6:-1])
+        _log_probe(f"START_SCAN {source} force={force} refresh={refresh}\n{_st}")
+    except Exception:
+        pass
     if source == "comfyui":
         root = folder_paths.get_output_directory() if folder_paths else None
         parser = _parser_comfyui
@@ -1187,6 +1197,15 @@ def _spawn_scan(source, root, parser, exts=IMAGE_EXTS, force=False):
 
 
 def get_index(source):
+    try:
+        with _indexes_lock:
+            _st = _indexes.get(source)
+            _ready = bool(_st and _st.get("ready"))
+        if not _ready:
+            import traceback as _tb
+            _log_probe(f"GET_INDEX {source} (not loaded)\n" + "".join(_tb.format_stack()[-6:-1]))
+    except Exception:
+        pass
     with _indexes_lock:
         st = _indexes.get(source)
         if st and st.get("ready"):
@@ -1480,8 +1499,29 @@ def _lora_roots(source):
 
 
 def stats():
+    """各源统计。
+
+    ⚠️ 极速模式：**绝不主动加载未使用的源**。
+       原来无条件 get_index('comfyui') + get_index('webui')，
+       会把 webui 那 2.6 万条整个读进内存（约 48MB），
+       哪怕用户根本没点过 WebUI 页。
+    """
     out = {"comfyui": {"total": 0, "models": []}, "webui": {"total": 0, "models": []}}
+    turbo = False
+    try:
+        turbo = bool(load_settings().get("turbo"))
+    except Exception:
+        pass
     for src in ("comfyui", "webui"):
+        with _indexes_lock:
+            st = _indexes.get(src)
+            loaded = bool(st and st.get("ready"))
+        # 极速模式：没加载过就只报个数，不去读它
+        if turbo and not loaded:
+            out[src]["total"] = 0
+            out[src]["ready"] = False
+            out[src]["models"] = []
+            continue
         entries, ready = get_index(src)
         out[src]["total"] = len(entries) if ready else 0
         out[src]["ready"] = ready
@@ -1580,7 +1620,10 @@ ARTIST_WEIGHT_FILE = os.path.join(USERDATA, "artist_weights.json")
 def _norm_artist(tag):
     """规范化画师 tag：去 @、去首尾空格、压缩多个空格、转小写作为键"""
     t = str(tag or "").strip()
-    if t.startswith("@"):
+    # 两种画师前缀都去掉：@name / artist:name（大小写不敏感）
+    if t[:7].lower() == "artist:":
+        t = t[7:]
+    elif t.startswith("@"):
         t = t[1:]
     t = re.sub(r"\s+", " ", t).strip()
     if not t or t.lower() in ("none", "null"):
@@ -2045,11 +2088,30 @@ def folder_remove(name, items):
 
 
 def folder_images(name, source=""):
-    """收藏夹条目（关联索引取完整信息，按收藏顺序）"""
+    """收藏夹条目（关联索引取完整信息，按收藏顺序）。
+
+    ⚠️ 只加载「这个收藏夹里真正出现的源」。
+       原来无条件 get_index("comfyui") + get_index("webui")，
+       而前端启动就会调它（loadDefaultFavs 取星标状态），
+       结果 WebUI 那 26094 条在启动瞬间被读进内存（约 48MB）。
+       极速模式省内存的关键一刀就在这。
+    """
     data = load_folders()
     items = data.get(name, [])
+    # 先从收藏条目里数出实际用到的源，再去加载
+    need = set()
+    for it in items:
+        need.add(it.get("source") or "comfyui")
+    if source:
+        need &= {source}
+    try:
+        turbo = bool(load_settings().get("turbo"))
+    except Exception:
+        turbo = False
+    if turbo and not need:
+        return []
     by_source = {}
-    for src in ("comfyui", "webui"):
+    for src in need:
         entries, ready = get_index(src)
         if ready:
             by_source[src] = {e.get("file"): e for e in entries}

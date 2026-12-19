@@ -30,7 +30,43 @@
   /* 注意：这里**不要**加 backdrop-filter —— sticky + 背景模糊会让 WebView2
    出现"一块区域不刷新"的瓦片失效，必须切窗口才恢复。用接近实色代替。 */
   .topbar{background:var(--card); border-bottom:1px solid var(--line); padding:9px 16px}
-  .tb-inner{max-width:1320px; margin:0 auto; display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+  /* ── 顶部工具栏（两行）──
+     原来 30+ 控件塞在一行 flex-wrap 里，会撑成 3 行、大小不一。
+     现在：行1 标题+源 tab+搜索+右侧小图标；行2 筛选/排序/刷新/统计。
+     flex-wrap 仍然开着只是兜底窄屏，正常宽度下不会折行。 */
+  .tb-inner{max-width:1320px; margin:0 auto; display:flex; flex-direction:column; gap:8px}
+  .tb-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:32px}
+  .tb-main{gap:10px}
+  .tb-sub{gap:6px}
+  .tb-search{display:flex; align-items:center; gap:6px; flex:1 1 280px; min-width:200px}
+  .tb-search .q{flex:1 1 auto; min-width:0}
+  .tb-right{margin-left:auto; display:flex; align-items:center; gap:6px}
+  .tb-refresh{display:flex; align-items:center; gap:6px}
+  .tb-inner .tb-rf{padding:0 8px; font-size:12px; gap:4px}
+
+  /* 统一按钮字体/高度，避免“有的高有的矮” */
+  .tb-inner .iconbtn, .tb-inner .lora-btn{
+    height:32px; padding:0 10px; font-size:13px; line-height:1;
+    display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  }
+  .tb-inner .iconbtn.tb-ic{padding:0 8px; min-width:32px; font-size:13px}
+  .tb-inner .tb-lang{font-size:11px; font-weight:600; letter-spacing:.4px}
+  .tb-inner .tb-sm{padding:0 10px}
+
+  /* 源 tab：独立的 segmented，和旁边的按钮分开视觉 */
+  .tb-inner .srctabs{flex:0 0 auto; height:32px}
+  .tb-inner .srctab{height:32px; padding:0 12px; font-size:13px; box-shadow:none; transform:none; border-radius:0}
+  .tb-inner .srctab:hover{transform:none; background:var(--bg)}
+
+  /* 下拉统一 */
+  .tb-inner select{height:32px; padding:0 26px 0 10px; font-size:13px; border-radius:8px}
+  .tb-inner #modelSel{min-width:150px; max-width:230px}
+  .tb-inner .tb-mini{height:28px; padding:0 22px 0 8px; font-size:12px}
+  .tb-inner .tb-mini-label{font-size:11.5px; color:var(--dim); flex:0 0 auto}
+  .tb-inner .tb-sep{height:20px; background:var(--line); flex:0 0 auto; margin:0 2px}
+  .tb-inner .count{margin-left:auto; font-size:12.5px}
+  .tb-inner .title{font-size:15.5px}
+  .tb-inner .ver-tag{font-size:10px}
   .title{font-size:16px; font-weight:600; margin-right:4px}
   .title small{font-weight:400; color:var(--dim); font-size:12px; margin-left:5px}
   /* 列表刷新中：旧内容轻微变暗、不响应点击，避免误点 */
@@ -114,9 +150,6 @@
   .iconbtn{background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 10px; cursor:pointer; color:var(--dim); font-size:14px;
            font-family:inherit; display:inline-flex; align-items:center; gap:6px;
            transition:border-color .14s ease, color .14s ease, background .14s ease}
-  .tb-inner .iconbtn{padding:9px 14px; font-size:14px; justify-content:center; min-width:44px; white-space:nowrap}
-  .tb-inner #btnAdvSearch, .tb-inner #btnAdv{min-width:112px}
-  .tb-inner .q{font-size:14.5px}
   .iconbtn:hover{border-color:var(--accent); color:var(--accent)}
   .iconbtn.active{background:var(--accent); border-color:var(--accent); color:#fff}
   .iconbtn:active{transform:translateY(1px)}
@@ -143,15 +176,29 @@
   .adv .f label{display:block; font-size:12px; color:var(--dim); margin-bottom:3px}
   .adv .f input, .adv .f select{width:110px}
   .wrap{max-width:1320px; margin:0 auto; padding:12px 16px 60px}
-  .grid{display:grid; gap:10px; transition:all .2s}
+  .grid{display:grid; gap:12px; transition:gap .2s var(--ease-out)}
   .grid.sm{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
   .grid.md{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
   .grid.lg{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
   .item{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; cursor:pointer; position:relative; transition:box-shadow .16s ease, transform .16s ease, border-color .16s ease}
   /* 悬停反馈：描边变强调色 + 轻微上浮 + 阴影加深。
      原来只有阴影变化，扫过时几乎看不出来。 */
-  .item:hover{border-color:var(--accent); box-shadow:0 6px 20px rgba(0,0,0,.13); transform:translateY(-3px)}
+  .item:hover{border-color:var(--accent); box-shadow:0 4px 16px rgba(0,0,0,.12)}
   .item:active{transform:translateY(-1px)}
+  /* ── 文字选择策略 ──
+     整体不可选，避免拖动时把按钮/标签一起刷蓝；
+     只有"内容"可选：提示词、PNG 信息、参数值、输入框。
+     提示词框是 div（不可编辑），想复制直接拖选即可。 */
+  body{-webkit-user-select:none; user-select:none}
+  input, textarea, select,
+  .pos, .meta-raw,
+  .param-grid .pv,
+  #mimgName, #mfile{
+    -webkit-user-select:text; user-select:text;
+  }
+  /* 参数徽章的标签（"种子""CFG"这些小字）仍属于 UI，不可选 */
+  .param-grid .pl{-webkit-user-select:none; user-select:none}
+
   .grid, .grid .item, .grid img{user-select:none;-webkit-user-select:none}
 .grid img{-webkit-user-drag:none;user-drag:none}
 .item.sel{outline:2px solid var(--accent); outline-offset:-2px}
@@ -435,7 +482,7 @@
   .grid.md.artist-grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:8px}
   .grid.md.al-grid{grid-template-columns:repeat(auto-fill,minmax(212px,1fr)); gap:10px}
   .artist-card{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; position:relative; transition:box-shadow .15s, transform .15s; user-select:none}
-  .artist-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.12); transform:translateY(-3px); border-color:var(--accent)}
+  .artist-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.12); border-color:var(--accent)}
   .ac-cover{position:relative; overflow:hidden; background:var(--bg); aspect-ratio:1/1}
   .ac-cover img{width:100%; height:100%; object-fit:cover; display:block}
   .ac-info{display:flex; flex-direction:column; gap:4px; padding:8px 10px 9px; border-top:1px solid var(--line)}
@@ -587,6 +634,41 @@
   @media(max-width:900px){ .artist-layout{flex-direction:column} .artist-col{flex:1 1 auto; margin-right:0; width:100%} .artist-side{position:static; right:auto; top:auto; bottom:auto; width:100%; max-height:none} }
   /* 图库卡片上的画师行 + 灯箱内的画师收藏行 */
   .meta .artists-row{margin-top:2px; font-size:11px; color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  /* ── 灯箱 LoRA 行 ── */
+  /* 耗时 + LoRA 共用一行：耗时固定宽，LoRA 占满右边 */
+  .time-lora{display:flex; align-items:flex-start; gap:7px; margin-top:2px}
+  .time-lora[hidden]{display:none}
+  .time-lora .tl-time{flex:0 0 auto; min-width:72px}
+  .time-lora .lora-row{flex:1; min-width:0; margin-top:0; align-content:flex-start}
+  .lora-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:2px}
+  .lora-row[hidden]{display:none}
+  .lchip{
+    display:inline-flex; align-items:center; gap:5px; max-width:100%;
+    font-size:11.5px; padding:4px 9px; border-radius:7px;
+    background:var(--accent-weak); border:1px solid var(--line);
+    color:var(--txt); cursor:default; user-select:none;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .lchip:hover{border-color:var(--accent)}
+  .lchip .d{width:5px; height:5px; border-radius:50%; background:var(--accent); flex:0 0 auto}
+  .lchip.nf{opacity:.55}
+  /* ── LoRA 悬停资料卡 ── */
+  .lora-card{
+    position:fixed; z-index:1200; width:322px; max-height:70vh; overflow:auto;
+    background:var(--card); border:1px solid var(--line); border-radius:11px;
+    box-shadow:0 18px 48px rgba(0,0,0,.42); padding:11px 12px;
+    font-size:12px; line-height:1.6; pointer-events:none;
+  }
+  .lora-card[hidden]{display:none}
+  .lora-card .lc-name{font-weight:600; font-size:12.5px; word-break:break-all; margin-bottom:2px}
+  .lora-card .lc-meta{font-size:10.5px; color:var(--dim); margin-bottom:7px}
+  .lora-card .lc-pv{width:100%; border-radius:8px; display:block; margin-bottom:7px; background:var(--bg)}
+  .lora-card .lc-sec{font-size:10.5px; color:var(--dim); letter-spacing:.4px; margin:8px 0 4px}
+  .lora-card .lc-words{display:flex; flex-wrap:wrap; gap:4px}
+  .lora-card .lc-w{font-size:10.5px; padding:2px 6px; border-radius:5px; background:var(--bg); border:1px solid var(--line)}
+  .lora-card .lc-pos{font-size:10.5px; color:var(--dim); background:var(--bg); border:1px solid var(--line);
+    border-radius:7px; padding:6px 8px; max-height:96px; overflow:auto; white-space:pre-wrap; word-break:break-word}
+  .lora-card .lc-err{font-size:11px; color:var(--dim)}
   .lb-artists{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 8px; padding:6px 8px; background:var(--accent-weak); border:1px solid var(--line); border-radius:var(--radius)}
   .lb-art-label{font-size:12px; color:var(--dim); margin-right:2px}
   .lb-art-chip{display:inline-flex; align-items:center; gap:4px; padding:2px 8px 2px 4px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:12px; color:var(--txt); max-width:100%}
@@ -606,20 +688,23 @@
   :root {
     --ease-out: cubic-bezier(.22,.61,.36,1);
     --ease-spring: cubic-bezier(.34,1.4,.64,1);
+    /* 三档时长：微交互 / 常规 / 大方块 */
+    --dur-1: .14s;
+    --dur-2: .22s;
+    --dur-3: .3s;
   }
 
   /* ── 按钮：悬停浮起、按下回弹 ── */
   button {
     transition:
-      background .16s var(--ease-out),
-      color .16s var(--ease-out),
-      border-color .16s var(--ease-out),
-      transform .18s var(--ease-spring),
-      box-shadow .22s var(--ease-out);
+      background var(--dur-1) var(--ease-out),
+      color var(--dur-1) var(--ease-out),
+      border-color var(--dur-1) var(--ease-out),
+      transform var(--dur-2) var(--ease-out),
+      box-shadow var(--dur-2) var(--ease-out);
   }
   button:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 3px 10px rgba(0,0,0,.14);
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
   }
   button:active:not(:disabled) {
     transform: translateY(0) scale(.955);
@@ -638,7 +723,7 @@
       transform .20s var(--ease-spring),
       box-shadow .22s var(--ease-out);
   }
-  .srctab:hover { transform: translateY(-1px); }
+  .srctab:hover { background: var(--bg); }
   .srctab.on {
     box-shadow: 0 2px 12px rgba(59,110,245,.32);
   }
@@ -646,19 +731,22 @@
   /* ── 图片卡片：悬停浮起 + 轻微放大图 ── */
   .item {
     transition:
-      transform .26s var(--ease-spring),
-      box-shadow .26s var(--ease-out),
-      border-color .22s var(--ease-out);
+      box-shadow var(--dur-2) var(--ease-out),
+      border-color var(--dur-1) var(--ease-out);
   }
+  /* 悬停只做边框高亮 + 轻微阴影，不再平移 ——
+     原来 translateY(-3px) 会让整排卡片互相跳动，快速扫过很晕。 */
   .item:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 26px rgba(0,0,0,.18);
+    transform: none;
+    box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    border-color: var(--accent);
   }
   .item:active { transform: translateY(-1px) scale(.992); transition-duration: .08s; }
   .item img {
     transition: transform .38s var(--ease-out), filter .3s var(--ease-out);
   }
-  .item:hover img { transform: scale(1.045); }
+  /* 悬停放大从 1.045 降到 1.02：幅度小很多，观感更稳 */
+  .item:hover img { transform: scale(1.02); }
   /* 选中态：描边 + 底色，带一个"落定"脉冲 */
   .item.sel {
     border-color: var(--accent);
@@ -676,7 +764,7 @@
      低显存机器上容易触发瓦片回收（表现就是"某块区域不刷新"）。
      只做 opacity 不升级图层，视觉几乎一样但便宜得多。 */
   .grid .item:nth-child(-n+24) {
-    animation: cardIn .26s var(--ease-out) both;
+    animation: cardIn var(--dur-2) var(--ease-out) both;
   }
   @keyframes cardIn {
     from { opacity: 0; }
@@ -688,7 +776,7 @@
   .modal .box {
     transition: transform .30s var(--ease-spring), opacity .22s var(--ease-out);
   }
-  .modal.show .box { animation: modalIn .34s var(--ease-spring); }
+  .modal.show .box { animation: modalIn var(--dur-2) var(--ease-spring); }
   @keyframes modalIn {
     from { opacity: 0; transform: scale(.955) translateY(6px); }
     to   { opacity: 1; transform: scale(1) translateY(0); }
@@ -706,9 +794,9 @@
   /* ── 输入框：聚焦时描边发光 ── */
   input, select, textarea {
     transition:
-      border-color .18s var(--ease-out),
-      box-shadow .22s var(--ease-out),
-      background .18s var(--ease-out);
+      border-color var(--dur-1) var(--ease-out),
+      box-shadow var(--dur-1) var(--ease-out),
+      background var(--dur-1) var(--ease-out);
   }
   input:focus, select:focus, textarea:focus {
     outline: none;
@@ -743,6 +831,504 @@
   }
 
 
+
+  /* ══════════════════════════════════════════════════════════════════
+     提示词工作台（三栏：分类树 / 标签网格 / 草稿）
+     ══════════════════════════════════════════════════════════════════ */
+  .prompt-view{width:100%}
+  .pv-cols{display:grid; grid-template-columns:210px minmax(0,1fr) 300px; gap:12px; align-items:start}
+  @media (max-width:1100px){ .pv-cols{grid-template-columns:1fr} }
+
+  /* 左：分类树 */
+
+  /* ═══ 用户自定义树（无限层级）：尺寸 = 官方大类 ═══ */
+  .pv-side .pv-unode{ margin:2px 0 1px 0; border-left:none; padding-left:0 }
+  .pv-side > .pv-unode{ margin-left:0 }
+
+  /* 节点行（= 官方大类同款） */
+  .pv-side .pv-usum{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    cursor:pointer; list-style:none; font-weight:700; font-size:13px;
+    padding:7px 9px 7px 11px; border-radius:8px;
+    border-left:3px solid var(--accent); background:var(--bg);
+    transition:background .14s var(--ease-out), border-color .14s var(--ease-out);
+  }
+  .pv-side .pv-usum::-webkit-details-marker{ display:none }
+  .pv-side .pv-usum::before{
+    content:"▸"; font-size:10px; color:var(--dim); margin-right:4px; transition:transform .16s;
+  }
+  .pv-side details[open] > .pv-usum::before{ transform:rotate(90deg) }
+  .pv-side .pv-usum:hover{ background:var(--accent-weak) }
+  .pv-side .pv-usum.pv-on{ background:var(--accent-weak); border-left-color:var(--accent) }
+  .pv-side .pv-usum .pv-unm{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pv-side .pv-usum .pv-cnt{ font-weight:600; color:var(--dim); font-size:11px }
+
+  /* 子级缩进 */
+  .pv-side .pv-unode .pv-unode{ margin-left:12px; border-left:2px solid var(--line); padding-left:4px }
+  /* 子级（嵌套 details 内）的节点行 & 新建行：小一号 + 缩进 */
+  .pv-side .pv-unode .pv-unode > .pv-usum{
+    font-size:12px; font-weight:600; padding:4px 6px; border-radius:6px; border-left:none;
+    background:transparent;
+  }
+  .pv-side .pv-unode .pv-unode > .pv-usum:hover{ background:var(--bg) }
+  .pv-side .pv-unode > .pv-usum-add{
+    font-size:12px; font-weight:600; padding:4px 6px; border-radius:6px; height:auto;
+    border:1px dashed var(--line); margin-left:14px; width:calc(100% - 14px);
+  }
+  .pv-side .pv-unode > .pv-usum-add:hover{ border-color:var(--accent); color:var(--accent); background:var(--accent-weak) }
+
+  /* 用户树内的 tag 行 */
+  .pv-side .pv-utag{
+    display:flex; align-items:center; gap:6px; cursor:pointer;
+    padding:2px 6px 2px 18px; border-radius:6px; font-size:12px;
+    transition:background .12s, color .12s;
+  }
+  .pv-side .pv-utag:hover{ background:var(--bg); color:var(--accent) }
+  .pv-side .pv-utag-nm{ flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pv-side .pv-utag-en{ font-size:10px; color:var(--dim); font-family:ui-monospace,monospace;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 }
+  .pv-side .pv-utag .pv-del{ opacity:0; margin-left:auto }
+  .pv-side .pv-utag:hover .pv-del{ opacity:1 }
+
+  /* 新建行：与同级完全同尺寸（= 官方大类），只是颜色浅 + 虚线 */
+  .pv-side .pv-usum-add{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    font-weight:700; font-size:13px;
+    padding:7px 9px 7px 11px; border-radius:8px;
+    border:1px dashed var(--line); border-left:3px solid var(--line);
+    background:var(--bg); color:var(--dim);
+    cursor:pointer; user-select:none; box-sizing:border-box;
+    height:31px;
+    transition:border-color .14s, color .14s, background .14s;
+  }
+  .pv-side .pv-usum-add:hover{ border-color:var(--accent); color:var(--accent); background:var(--accent-weak) }
+
+  /* 新建 tag 行：与 tag 行同尺寸 */
+  .pv-side .pv-utag-add{
+    display:flex; align-items:center; gap:6px;
+    font-size:12px; font-weight:400; padding:2px 6px 2px 18px;
+    border-radius:6px; cursor:pointer;
+    border:1px dashed var(--line); background:transparent; color:var(--dim);
+    margin:1px 0; transition:border-color .14s, color .14s, background .14s;
+  }
+  .pv-side .pv-utag-add:hover{ border-color:var(--accent); color:var(--accent); background:var(--accent-weak) }
+
+/* 内联输入 */
+  .pv-inline-ta{
+    min-height:56px; font-size:12px; line-height:1.5; resize:vertical;
+    font-family:ui-monospace,Consolas,monospace;
+  }
+  .pv-tag-editor{ display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px }
+  .pv-tag-editor .pv-inline-ta{ flex:1 1 100%; }
+  .pv-tag-editor .pv-inline-zh{ flex:1 1 120px; }
+  .pv-tag-editor .pv-add-ok{ flex:0 0 auto; }
+  .pv-inline-input, .pv-inline-zh{
+    flex:1; min-width:0; font-size:11.5px; padding:3px 6px; border-radius:5px;
+    border:1px solid var(--accent); background:var(--card); color:var(--txt);
+    outline:none;
+  }
+  .pv-inline-zh{ flex:1 }
+  .pv-ai-name, .pv-add-ok{
+    font-size:10.5px; padding:2px 7px; border-radius:5px; cursor:pointer;
+    border:1px solid var(--line); background:var(--bg); color:var(--dim);
+    white-space:nowrap;
+  }
+  .pv-ai-name:hover{ border-color:var(--accent); color:var(--accent) }
+  .pv-add-ok{ background:var(--accent); color:#fff; border-color:var(--accent) }
+  .pv-add-ok:hover{ filter:brightness(1.08) }
+  .pv-ai-name:disabled{ opacity:.5; cursor:default }
+
+  /* 拖拽 */
+  .pv-side [draggable="true"]{ cursor:grab }
+  .pv-side .pv-dragging{ opacity:.45 }
+  .pv-drop-before{ box-shadow: 0 -2px 0 0 var(--accent) }
+  .pv-drop-after{ box-shadow: 0 2px 0 0 var(--accent) }
+  .pv-side .pv-drop-hint{
+    outline:2px dashed var(--accent); outline-offset:-1px; border-radius:7px;
+    background:var(--accent-weak);
+  }
+
+  /* ═══ 分类树（三级）：大类 → 父组 → 子组 ═══ */
+  .pv-side{
+    max-height:calc(100vh - 220px); overflow:auto; padding:6px 6px 10px;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    font-size:12.5px;
+  }
+  /* —— 大类（第 1 级）—— */
+  .pv-side > details{ margin:0 0 3px }
+  .pv-side > details > summary{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    cursor:pointer; list-style:none; font-weight:700; font-size:13px;
+    padding:7px 9px 7px 11px; border-radius:8px;
+    border-left:3px solid var(--accent);
+    background:var(--bg);
+    transition:background .14s var(--ease-out), border-color .14s var(--ease-out);
+  }
+  .pv-side > details > summary::-webkit-details-marker{ display:none }
+  .pv-side > details > summary::before{
+    content:"▸"; font-size:10px; color:var(--dim); margin-right:4px; transition:transform .16s;
+  }
+  .pv-side > details[open] > summary::before{ transform:rotate(90deg) }
+  .pv-side > details > summary:hover{ background:var(--accent-weak) }
+  .pv-side > details[open] > summary{ background:var(--accent-weak); border-left-color:var(--accent) }
+  .pv-side > details > summary .pv-cnt{ font-weight:600; color:var(--dim); font-size:11px }
+
+  /* —— 父组（第 2 级，如 身体 / 服饰 / 角色衍生）—— */
+  .pv-side summary.pv-parent{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    cursor:pointer; list-style:none; font-weight:600; font-size:12.5px;
+    margin:3px 0 0 8px; padding:4px 6px; border-radius:6px;
+    border-left:2px solid var(--line);
+  }
+  .pv-side summary.pv-parent::-webkit-details-marker{ display:none }
+  .pv-side summary.pv-parent::before{
+    content:"▸"; font-size:9px; color:var(--dim); margin-right:3px; transition:transform .16s;
+  }
+  .pv-side details[open] > summary.pv-parent::before{ transform:rotate(90deg) }
+  .pv-side summary.pv-parent:hover{ background:var(--bg) }
+  .pv-side summary.pv-parent .pv-cnt{ font-weight:400; font-size:10.5px; color:var(--dim) }
+
+  /* —— 子组（第 3 级）—— */
+  .pv-side .pv-group{ margin-left:14px }
+  .pv-side .pv-group > details{ margin:1px 0 }
+  .pv-side .pv-group > details > summary{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    cursor:pointer; list-style:none; font-weight:500; font-size:12.5px;
+    padding:3px 6px; border-radius:6px;
+  }
+  .pv-side .pv-group > details > summary::-webkit-details-marker{ display:none }
+  .pv-side .pv-group > details > summary::before{
+    content:"·"; color:var(--dim); margin-right:4px; font-weight:700;
+  }
+  .pv-side .pv-gname{
+    position:relative; cursor:pointer; padding:3px 6px 3px 15px; border-radius:6px;
+    display:flex; justify-content:space-between; align-items:center; gap:6px;
+    font-weight:400; font-size:12px; color:var(--txt);
+    transition:background .12s, color .12s;
+  }
+  .pv-side .pv-gname::before{
+    content:""; position:absolute; left:5px; top:50%; width:4px; height:4px;
+    border-radius:50%; background:var(--line); transform:translateY(-50%);
+  }
+  .pv-side .pv-gname:hover{ background:var(--bg) }
+  .pv-side .pv-gname:hover::before{ background:var(--accent) }
+  .pv-side .pv-gname.on{ color:var(--accent); font-weight:600; background:var(--accent-weak) }
+  .pv-side .pv-gname.on::before{ background:var(--accent); box-shadow:0 0 0 3px var(--accent-weak) }
+  .pv-side .pv-gname .pv-cnt{ color:var(--dim); font-weight:400; font-size:10.5px }
+
+  /* ═══ 屏蔽 IP（我的鬼子学院）：点击无效 + 悬停气泡 + 字色浅 ═══ */
+  .pv-side .pv-gname.pv-blocked{ cursor:not-allowed; }
+  .pv-side .pv-gname.pv-blocked > span:first-child{ color:var(--dim); }
+  .pv-side .pv-gname.pv-blocked:hover{ background:var(--bg); }
+  .pv-blocked-tip{
+    position:fixed; transform:translateY(-50%); padding:5px 12px; border-radius:8px;
+    background:#2b2f36; color:#fff; font-size:11.5px; font-weight:500; white-space:nowrap;
+    z-index:99999; pointer-events:none; opacity:0; transition:opacity .12s;
+    box-shadow:0 4px 14px rgba(0,0,0,.3); display:none;
+  }
+  .pv-blocked-tip.show{ display:block; opacity:1; }
+  /* 子组下的「子组」标签（如 长度/颜色） */
+  .pv-side .pv-subs{ margin-left:14px; display:flex; flex-wrap:wrap; gap:4px; padding:1px 0 5px 8px }
+  .pv-side .pv-sub{
+    font-size:11px; padding:1px 6px; border-radius:5px; border:1px solid var(--line);
+    background:var(--bg); color:var(--dim); cursor:pointer;
+  }
+  .pv-side .pv-sub:hover, .pv-side .pv-sub.on{ border-color:var(--accent); color:var(--accent) }
+
+  /* 中：标签区 */
+  .pv-main{ min-width:0 }
+  .pv-toolbar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px }
+  .pv-toolbar input{ flex:1 1 200px; min-width:0; height:32px }
+  .pv-toolbar select{ height:32px; padding:0 24px 0 8px; line-height:30px; font-size:13px; box-sizing:border-box; appearance:auto; vertical-align:middle }
+  .pv-hint{ color:var(--dim); font-size:12px }
+  .pv-crumbs{ font-size:12px; color:var(--dim); margin-bottom:6px; min-height:16px }
+  .pv-crumbs b{ color:var(--txt) }
+
+  /* ═══ UI 打磨：弹窗/动画/滚动条/细节 ═══ */
+  /* 弹窗进出场（pd-overlay 用 hidden 切换 → 需配合 [hidden] 的 transition） */
+  #pvDlgOverlay, #pvDetailedOverlay, #fsPicker.show{
+    animation: pvOvIn .16s var(--ease-out);
+  }
+  @keyframes pvOvIn{ from{opacity:0} to{opacity:1} }
+  #pvDlgOverlay .pd-sheet{
+    animation: pvSheetIn .2s var(--ease-out);
+  }
+  @keyframes pvSheetIn{ from{transform:translateY(10px) scale(.985); opacity:0} to{transform:none; opacity:1} }
+
+  /* 滚动条：细、圆、低调 */
+  .pv-side::-webkit-scrollbar, .pv-main::-webkit-scrollbar,
+  .pv-dtl::-webkit-scrollbar{ width:7px; height:7px }
+  .pv-side::-webkit-scrollbar-thumb, .pv-main::-webkit-scrollbar-thumb,
+  .pv-dtl::-webkit-scrollbar-thumb{
+    background:color-mix(in srgb, var(--line) 75%, transparent); border-radius:9px; }
+  .pv-side::-webkit-scrollbar-thumb:hover{ background:var(--dim) }
+
+  /* ★ 收藏 分类：金色左条 */
+  .pv-side > details:first-child > summary{ border-left-color:#facc15 }
+  .pv-side > details:first-child[open] > summary{ border-left-color:#facc15 }
+
+  /* 树底按钮图标化 */
+  .pv-side-btn{ display:inline-flex; align-items:center; justify-content:center; gap:3px }
+  .pv-side-btn::before{ content:""; width:0 }
+
+  /* 自定义弹窗输入聚焦光晕 */
+  .pv-field input:focus, .pv-field textarea:focus, .pv-field select:focus{
+    outline:none; border-color:var(--accent);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  /* 提示词条目按钮精致化 */
+
+  /* 树 summary 聚焦时更明显 */
+  .pv-side summary:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-radius:8px }
+
+  /* 标签网格：每张卡淡入（首次渲染时） */
+  /* 自定义提示词卡片（网格内，和 tag 卡片同款） */
+  .pv-prompt-card{ position:relative; border-color:var(--accent);
+    animation: pvPromptIn .28s var(--ease-out) both; }
+  @keyframes pvPromptIn{
+    from{ opacity:0; transform:translateY(8px) scale(.96); }
+    to{ opacity:1; transform:none; }
+  }
+  .pv-prompt-card .pv-prompt-text{
+    font-size:10.5px; color:var(--dim); font-family:ui-monospace,Consolas,monospace;
+    white-space:pre-wrap; word-break:break-all;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+    overflow:hidden; line-height:1.45;
+  }
+  .pv-prompt-card .pv-prompt-del{
+    position:absolute; top:6px; right:8px; opacity:0; cursor:pointer;
+    border:none; background:none; color:var(--dim); font-size:11px; padding:2px 4px;
+  }
+  .pv-prompt-card:hover .pv-prompt-del{ opacity:1 }
+  .pv-prompt-card .pv-prompt-del:hover{ color:#f87171 }
+  /* 网格第一个：加号方框（添加自定义提示词） */
+  .pv-add-tile{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    min-height:88px; border-radius:12px; cursor:pointer;
+    border:1.5px dashed var(--line); background:var(--card);
+    color:var(--dim); transition:all .16s var(--ease-out);
+  }
+  .pv-add-tile:hover{ border-color:var(--accent); color:var(--accent);
+    background:var(--accent-weak); box-shadow:0 0 0 1px rgba(59,110,245,.2), 0 6px 18px rgba(59,110,245,.12);
+    transform:translateY(-1px); }
+  .pv-add-tile .pv-add-plus{ font-size:22px; font-weight:400; line-height:1 }
+  .pv-add-tile .pv-add-lbl{ font-size:11px }
+  .pv-tag{ animation: pvCardIn .18s var(--ease-out) both; }
+  @keyframes pvCardIn{ from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none} }
+
+    /* ═══ 标签网格 ═══ */
+  .pv-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;
+  }
+  /* ═══ 推荐区标题条 ═══ */
+  .pv-rec-hd{
+    display:flex; align-items:center; gap:7px; margin:2px 0 8px;
+    font-size:12.5px; color:var(--txt);
+  }
+  .pv-rec-hd[hidden]{ display:none }
+  .pv-rec-dot{
+    width:7px; height:7px; border-radius:50%; background:#c9a227;
+    box-shadow:0 0 0 3px rgba(201,162,39,.18); animation: pvRecPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pvRecPulse{ 0%,100%{ box-shadow:0 0 0 3px rgba(201,162,39,.18) } 50%{ box-shadow:0 0 0 5px rgba(201,162,39,.08) } }
+  .pv-rec-sub{ font-size:11px; color:var(--dim); font-weight:400 }
+
+  /* ═══ 扩写 ═══ */
+  .pv-expand-box{
+    margin:2px 0 6px; padding:8px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); display:flex; flex-direction:column; gap:6px;
+  }
+  .pv-expand-hd{ display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--dim) }
+  .pv-expand-x{ border:none; background:none; color:var(--dim); cursor:pointer; font-size:12px }
+  .pv-expand-out{ min-height:120px; max-height:220px; font-family:ui-monospace,Consolas,monospace; font-size:11px; line-height:1.5 }
+  /* ═══ 全类扩写 ═══ */
+  .pv-expand-d{ background:var(--bg); color:var(--txt); border:1px solid var(--line) }
+  .pv-expand-d:disabled{ opacity:.5 }
+  /* 居中确认弹窗 */
+  .pd-sheet.pv-confirm-sheet{ width:min(380px, 90vw); height:auto; min-height:0 }
+  .pd-sheet.pv-dlg{ width:min(520px, 92vw); height:auto }
+  .pv-confirm-body{ display:flex; align-items:flex-start; gap:12px; padding:22px 20px 6px }
+  .pv-confirm-ico{
+    width:30px; height:30px; flex:0 0 auto; border-radius:50%;
+    background:rgba(248,113,113,.15); color:#f87171; font-weight:700; font-size:16px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .pv-confirm-msg{ font-size:13.5px; color:var(--txt); line-height:1.6; padding-top:3px; white-space:pre-wrap }
+  .pv-confirm-ok{ background:var(--accent); color:#fff; border-color:var(--accent) }
+  .pv-confirm-ok:hover{ filter:brightness(1.08) }
+  /* 弹窗底部按钮放大（原来 iconbtn 太小） */
+  .pv-dlg-foot button{
+    padding:9px 26px; font-size:13.5px; border-radius:8px; min-height:38px; font-weight:600;
+  }
+  .pv-dlg-foot button.iconbtn{ padding:9px 26px; font-size:13.5px; min-height:38px; }
+  /* 小弹窗 */
+  .pv-dlg{ width:min(480px, 92vw); height:auto; max-height:86vh }
+  .pv-dlg-foot{ display:flex; gap:8px; justify-content:flex-end; padding:12px 18px; border-top:1px solid var(--line) }
+  .pv-dlg .pd-body{ gap:10px }
+  .pv-field{ display:flex; flex-direction:column; gap:4px }
+  .pv-field label{ font-size:12px; color:var(--dim) }
+  .pv-field input, .pv-field select, .pv-field textarea{
+    padding:8px 10px; border-radius:8px; background:var(--card); color:var(--txt);
+    border:1px solid var(--line); font-size:13px; font-family:inherit;
+  }
+  .pv-field textarea{ min-height:120px; resize:vertical; font-family:ui-monospace,monospace; font-size:12px }
+  .pv-field input:focus, .pv-field textarea:focus{ outline:none; border-color:var(--accent) }
+
+  /* 提示词库条目 */
+    display:flex; flex-direction:column; gap:6px; background:var(--card);
+    transition:border-color .14s var(--ease-out), box-shadow .14s var(--ease-out) }
+    border:1px solid var(--line); background:var(--bg); color:var(--dim); cursor:pointer }
+    font-family:ui-monospace,monospace; white-space:pre-wrap; word-break:break-all }
+
+  /* 树底部按钮 */
+  .pv-side-bar{ display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line) }
+  .pv-side-btn{ flex:1 1 auto; min-width:64px; font-size:11px; padding:4px 6px; border-radius:6px;
+    border:1px solid var(--line); background:var(--bg); color:var(--dim); cursor:pointer;
+    transition:border-color .14s, color .14s, background .14s }
+  .pv-side-btn:hover{ border-color:var(--accent); color:var(--accent); background:var(--accent-weak) }
+
+  /* 树里的删除按钮（自定义项） */
+  .pv-side .pv-del{ border:none; background:none; color:var(--dim); cursor:pointer;
+    font-size:11px; line-height:1; padding:2px 4px; border-radius:4px; opacity:0;
+    transition:opacity .14s, color .14s, background .14s; margin-left:auto }
+  .pv-side details > summary:hover .pv-del,
+  .pv-side .pv-gname:hover .pv-del{ opacity:1 }
+  .pv-side .pv-del:hover{ color:var(--bad, #f87171); background:rgba(248,113,113,.12) }
+
+  /* 收藏星标 */
+  .pv-tag.pv-fav{ border-color:rgba(250,204,21,.55) }
+  .pv-tag .pv-star{ position:absolute; top:6px; right:8px; font-size:12px; color:#facc15;
+    pointer-events:none; text-shadow:0 1px 2px rgba(0,0,0,.2) }
+  .pd-overlay{ position:fixed; inset:0; z-index:20000; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.5); backdrop-filter:blur(4px); }
+  .pd-overlay[hidden]{ display:none }
+  .pd-sheet{ width:min(1280px, 92vw); height:min(760px, 88vh); display:flex; flex-direction:column;
+    background:var(--bg); border:1px solid var(--line); border-radius:16px; overflow:hidden;
+    box-shadow:0 24px 60px rgba(0,0,0,.4); }
+  .pd-head{ display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line) }
+  .pd-head b{ font-size:15px; color:var(--txt) }
+  .pd-sub{ font-size:12px; color:var(--dim); flex:1 }
+  .pd-hint{ font-size:11px; color:var(--dim); padding:0 18px 6px }
+  .pd-x{ border:none; background:none; color:var(--dim); font-size:16px; cursor:pointer }
+  .pd-body{ flex:1; overflow:auto; padding:16px 18px; display:flex; flex-direction:column; gap:16px }
+  .pd-cat{ font-size:13.5px; font-weight:700; color:var(--accent); margin-bottom:7px }
+  .pd-row{ display:flex; flex-wrap:wrap; gap:7px }
+  .pd-tag{ font-size:12.5px; padding:4px 11px; border-radius:999px; background:var(--card);
+    border:1px solid var(--line); cursor:pointer; color:var(--txt); display:inline-flex; gap:5px; align-items:center;
+    transition:all .14s var(--ease-out); }
+  .pd-tag:hover{ border-color:var(--accent); background:var(--accent-weak); transform:translateY(-1px) }
+  .pd-tag.sel{ background:var(--sel); border-color:var(--accent); font-weight:600 }
+  .pd-tag .pd-zh{ color:var(--dim); font-size:10.5px }
+  .pd-foot{ display:flex; gap:8px; padding:12px 18px; border-top:1px solid var(--line) }
+
+  .pv-expand{ background:var(--bg); color:var(--txt); border:1px solid var(--line) }
+  .pv-expand:disabled{ opacity:.5 }
+
+  /* ═══ 标签卡片 ═══ */
+  .pv-tag{
+    position:relative; display:flex; flex-direction:column; gap:3px; padding:11px 12px 10px;
+    cursor:pointer; overflow:hidden;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 1px 2px rgba(0,0,0,.03);
+    transition:border-color .16s var(--ease-out), background .16s var(--ease-out),
+               box-shadow .2s var(--ease-out), transform .2s var(--ease-out);
+  }
+  .pv-tag:hover{
+    border-color:var(--accent); background:var(--accent-weak);
+    box-shadow:0 0 0 1px rgba(59,110,245,.25),
+               0 6px 20px rgba(59,110,245,.16),
+               0 0 22px rgba(59,110,245,.18);
+    transform:translateY(-1px);
+  }
+  .pv-tag.sel{
+    border-color:var(--accent); background:var(--sel);
+    box-shadow:0 0 0 1px var(--accent) inset,
+               0 6px 20px rgba(59,110,245,.20),
+               0 0 22px rgba(59,110,245,.22);
+  }
+
+  /* 中文 C 位：大号粗体；英文作副标题（小、暗） */
+  .pv-tag .pv-zh{
+    font-size:13.5px; font-weight:700; letter-spacing:.01em;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:var(--txt);
+  }
+  .pv-tag .pv-en{
+    font-size:10px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:.02em;
+  }
+  .pv-tag .pv-zh:empty::after{ content:"—"; }
+  /* meta 行 */
+  .pv-tag .pv-meta{
+    display:flex; justify-content:space-between; align-items:center; gap:4px;
+    font-size:10px; color:var(--dim); margin-top:2px;
+  }
+  .pv-tag .pv-meta span:last-child{ /* 热度 */
+    font-variant-numeric:tabular-nums; font-weight:600; color:var(--dim);
+  }
+  /* 有图开关 */
+  .pv-chk{ display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--dim); cursor:pointer; white-space:nowrap }
+  .pv-chk input{ width:14px; height:14px; accent-color:var(--accent) }
+  /* DeepSeek 推荐 */
+  .pv-llm{ background:var(--bg); color:var(--dim); border:1px solid var(--line) }
+  .pv-llm.on{ background:linear-gradient(135deg,#7c5cff,#3d6cff); color:#fff; border:none; box-shadow:0 0 0 2px #7c5cff44 }
+  .pv-llm.resting{ background:linear-gradient(135deg,#5f6bb8,#3b4f9e); color:#fff; border:none; opacity:.9; box-shadow:none }
+  .pv-llm:disabled{ opacity:.5 }
+  .pv-rec-banner{ font-size:11.5px; color:#b08a2e; margin-bottom:6px; }
+  /* ═══ DeepSeek 推荐卡：琥珀金 ═══ */
+  .pv-tag.pv-rec{
+    border-color:rgba(201,162,39,.55);
+    background:linear-gradient(180deg, rgba(201,162,39,.10), rgba(201,162,39,.03) 60%, var(--card));
+    box-shadow:0 0 0 1px rgba(201,162,39,.15) inset, 0 4px 14px rgba(201,162,39,.10);
+  }
+  .pv-tag.pv-rec::before{ background:linear-gradient(90deg, #c9a227, transparent 75%); }
+  .pv-tag.pv-rec .pv-meta span:first-child{ color:#c9a227; font-weight:700; }
+  /* 推荐卡入场：从底部浮上来插入 */
+  @keyframes pvRecIn{ from{ opacity:0; transform: translateY(26px) scale(.94); } to{ opacity:1; transform:none; } }
+  .pv-tag.pv-rec{ animation: pvRecIn .34s cubic-bezier(.34,1.4,.64,1) both; }
+  /* 退场：被选中的旧推荐往下淡出 */
+  @keyframes pvRecOut{ from{ opacity:1; transform:none; } to{ opacity:0; transform: translateY(20px) scale(.96); } }
+  .pv-tag.pv-rec.pv-rec-leave{ animation: pvRecOut .18s ease-in both; pointer-events:none; }
+  /* 被选中的推荐：从推荐区「归位」到普通区（金色去掉，变普通） */
+  .pv-tag.pv-rec.pv-rec-done{
+    border-color:var(--line); box-shadow:none; background:var(--card);
+    animation: pvRecSettle .3s cubic-bezier(.22,.61,.36,1) both;
+  }
+  .pv-tag.pv-rec.pv-rec-done .pv-why{ display:none; }
+  @keyframes pvRecSettle{ from{ transform: translateY(-8px); opacity:.5; } to{ transform:none; opacity:1; } }
+  .pv-tag.pv-rec .pv-why{ font-size:10px; color:#a88a2a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pv-tag .pv-rec-b{ font-size:9.5px; color:#c9a227; margin-left:3px }
+  /* tag 卡片缩略图 */
+  .pv-tag .pv-pv{ width:100%; height:96px; object-fit:cover; border-radius:7px; background:var(--bg); display:block }
+  .pv-tag{ padding:7px 9px 7px }
+  .pv-tag.has-pv{ padding-top:7px }
+  .pv-tag .pv-meta{ font-size:10.5px; color:var(--dim); display:flex; justify-content:space-between; gap:4px}
+  .pv-tag.sel{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset }
+  .pv-more{ text-align:center; padding:10px }
+
+  /* 右：草稿 */
+  .pv-draft{
+    position:sticky; top:8px; padding:10px;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .pv-dhead{ font-size:12.5px; font-weight:600 }
+  .pv-dhead span{ color:var(--dim); font-weight:400 }
+  .pv-extra-wrap{ margin-top:4px }
+  .pv-ta.pv-extra{ min-height:52px; font-size:12px; border-style:dashed; border-color:var(--line) }
+  .pv-ta.pv-extra:focus{ border-color:var(--accent); border-style:solid }
+  .pv-ta{
+    width:100%; min-height:88px; resize:vertical; padding:7px 8px;
+    border:1px solid var(--line); border-radius:9px; background:var(--bg);
+    color:var(--txt); font-size:12px; line-height:1.55;
+  }
+  .pv-dacts{ display:flex; gap:5px; flex-wrap:wrap }
+  .pv-dacts .iconbtn{ flex:1; font-size:12px; height:30px }
+  .pv-dtl{ font-size:11px; color:var(--dim); max-height:140px; overflow:auto }
+  .pv-dtl div{ display:flex; justify-content:space-between; gap:6px; padding:1px 0 }
+  .pv-dtl button{ border:none; background:none; color:var(--red,#e5484d); cursor:pointer; font-size:12px }
+
 </style>
 </head>
 <body data-theme="light">
@@ -761,49 +1347,61 @@
 
 <div class="topbar">
   <div class="tb-inner">
-    <span class="title"><span data-i18n="title">Gallery4ComfyUI</span></span>
-    <span class="ver-tag" id="verTag" title="点击检查更新" style="cursor:pointer">v…</span>
-    <div class="srctabs">
-      <button class="srctab on" data-src="comfyui" data-i18n="tabComfy">ComfyUI</button>
-      <button class="srctab" data-src="webui" data-i18n="tabWebui">WebUI</button>
-      <button class="srctab" data-src="video"><span class="ic" data-ic="video"></span><span data-i18n="tabVideo">视频</span></button>
-      <button class="srctab" data-src="artist"><span class="ic" data-ic="artist"></span><span data-i18n="tabArtist">画师</span></button>
-      <button class="srctab" data-src="artlib"><span class="ic" data-ic="artlib"></span><span data-i18n="tabArtlib">画师库</span></button>
-      <button class="srctab" data-src="fav"><span class="ic" data-ic="star"></span><span data-i18n="tabFav">收藏</span></button>
+    <div class="tb-row tb-main">
+      <span class="title"><span data-i18n="title">Gallery4ComfyUI</span></span>
+      <span class="ver-tag" id="verTag" title="点击检查更新" style="cursor:pointer">v…</span>
+      <div class="srctabs">
+        <button class="srctab on" data-src="comfyui" data-i18n="tabComfy">ComfyUI</button>
+        <button class="srctab" data-src="webui" data-i18n="tabWebui">WebUI</button>
+        <button class="srctab" data-src="video"><span class="ic" data-ic="video"></span><span data-i18n="tabVideo">视频</span></button>
+        <button class="srctab" data-src="artist"><span class="ic" data-ic="artist"></span><span data-i18n="tabArtist">画师</span></button>
+        <button class="srctab" data-src="artlib"><span class="ic" data-ic="artlib"></span><span data-i18n="tabArtlib">画师库</span></button>
+        <button class="srctab" data-src="fav"><span class="ic" data-ic="star"></span><span data-i18n="tabFav">收藏</span></button>
+      <button class="srctab" data-src="prompt"><span class="ic" data-ic="prompt"></span><span data-i18n="tabPrompt">提示词</span></button>
+      </div>
+      <div class="tb-search">
+        <input class="q" id="q" type="text" data-i18n-ph="searchPh" placeholder="搜索文件名 / 提示词…">
+        <button class="iconbtn tb-ic" id="btnAdvSearch" data-i18n-title="titleAdv" title="高级"><span class="ic" data-ic="search"></span></button>
+        <button class="iconbtn tb-ic" id="btnMore" data-i18n-title="titleMore" title="其他功能"><span class="ic" data-ic="puzzle"></span></button>
+      </div>
+      <div class="tb-right">
+        <button class="iconbtn tb-ic" id="btnStats" data-i18n-title="titleStats" title="统计"><span class="ic" data-ic="stats"></span></button>
+        <button class="iconbtn tb-ic" id="btnTheme" data-i18n-title="titleTheme" title="明暗主题"><span class="ic" data-ic="theme"></span></button>
+        <button class="iconbtn tb-ic tb-lang" id="btnLang" data-no-translate data-i18n-title="titleLang" title="EN">EN</button>
+        <button class="iconbtn tb-ic" id="btnSetup" data-i18n-title="titleSetup" title="设置"><span class="ic" data-ic="settings"></span></button>
+      </div>
     </div>
-    <input class="q" id="q" type="text" data-i18n-ph="searchPh" placeholder="搜索文件名 / 提示词…">
-    <button class="iconbtn" id="btnAdvSearch" data-i18n-title="titleAdv" title="高级"><span class="ic" data-ic="search"></span><span data-i18n="advBtn">高级</span></button>
-    <button class="iconbtn" id="btnMore" data-i18n-title="titleMore" title="其他功能"><span class="ic" data-ic="puzzle"></span><span data-i18n="moreBtn">其他功能</span></button>
-    <select id="modelSel"><option value="">全部模型</option></select>
-    <div class="lora-filter" id="loraFilter">
-      <input type="hidden" id="loraSelVal" value="">
-      <button class="lora-btn" id="loraBtn" type="button">
-        <span class="lb-txt" id="loraBtnTxt">全部 LoRA</span>
-        <span class="lb-arrow">▼</span>
-      </button>
-      <div class="lora-tree" id="loraTree"></div>
+    <div class="tb-row tb-sub">
+      <select id="modelSel" class="tb-sel"><option value="">全部模型</option></select>
+      <div class="lora-filter" id="loraFilter">
+        <input type="hidden" id="loraSelVal" value="">
+        <button class="lora-btn tb-sel" id="loraBtn" type="button">
+          <span class="lb-txt" id="loraBtnTxt">全部 LoRA</span>
+          <span class="lb-arrow">▼</span>
+        </button>
+        <div class="lora-tree" id="loraTree"></div>
+      </div>
+      <button class="iconbtn tb-sm" id="btnPackLora" title="打包此 LoRA 全部图片（按大模型分子目录）"><span class="ic" data-ic="package"></span><span data-i18n="packLora">LoRA</span></button>
+      <button class="iconbtn tb-sm" id="btnAdv" data-i18n-title="titleFilter" title="筛选"><span class="ic" data-ic="filter"></span><span data-i18n="btnAdv2">筛选</span></button>
+      <span class="tb-sep"></span>
+      <span class="tb-mini-label" data-i18n="fSort">排序</span>
+      <select class="tb-mini" id="sortSel" title="排序">
+        <option value="newest" data-i18n="sNewest">最新</option><option value="oldest" data-i18n="sOldest">最旧</option><option value="random" data-i18n="sRandom">随机</option><option value="name" data-i18n="sName">文件名</option>
+      </select>
+      <span class="tb-mini-label" data-i18n="fGrid">网格</span>
+      <select class="tb-mini" id="densitySel" title="网格密度">
+        <option value="md" data-i18n="gMd">中</option><option value="sm" data-i18n="gSm">小</option><option value="lg" data-i18n="gLg">大</option>
+      </select>
+      <span class="tb-sep"></span>
+      <div class="tb-refresh">
+        <button class="iconbtn tb-sm" id="btnQuickRefresh" data-i18n="quickRefresh" data-i18n-title="titleQuickRefresh" title="↻ 只检查新增图片（与重进页面相同）">↻ 新增</button>
+        <button class="iconbtn tb-sm tb-rf" id="btnRefreshComfy" title="强制重建 ComfyUI 索引"><span class="ic" data-ic="refresh"></span><span data-i18n="refreshComfy">ComfyUI</span></button>
+        <button class="iconbtn tb-sm tb-rf" id="btnRefreshWebui" title="强制重建 WebUI 索引"><span class="ic" data-ic="refresh"></span><span data-i18n="refreshWebui">WebUI</span></button>
+        <button class="iconbtn tb-sm tb-rf" id="btnRefreshVideo" data-i18n-title="refreshVideo" title="强制重建视频索引"><span class="ic" data-ic="refresh"></span><span data-i18n="tabVideo">视频</span></button>
+      </div>
+      <button class="iconbtn tb-ic" id="btnFav" data-i18n-title="titleFav" title="只看收藏"><span class="ic" data-ic="star"></span></button>
+      <span class="count" id="count"></span>
     </div>
-    <button class="iconbtn" id="btnPackLora" title="打包此 LoRA 全部图片（按大模型分子目录）"><span class="ic" data-ic="package"></span><span data-i18n="packLora">LoRA</span></button>
-    <button class="iconbtn" id="btnAdv" data-i18n-title="titleFilter" title="筛选"><span class="ic" data-ic="filter"></span><span data-i18n="btnAdv2">筛选</span></button>
-    <span class="tb-sep"></span>
-    <span class="tb-mini-label" data-i18n="fSort">排序</span>
-    <select class="tb-mini" id="sortSel" title="排序">
-      <option value="newest" data-i18n="sNewest">最新</option><option value="oldest" data-i18n="sOldest">最旧</option><option value="random" data-i18n="sRandom">随机</option><option value="name" data-i18n="sName">文件名</option>
-    </select>
-    <span class="tb-mini-label" data-i18n="fGrid">网格</span>
-    <select class="tb-mini" id="densitySel" title="网格密度">
-      <option value="md" data-i18n="gMd">中</option><option value="sm" data-i18n="gSm">小</option><option value="lg" data-i18n="gLg">大</option>
-    </select>
-    <button class="iconbtn" id="btnStats" data-i18n-title="titleStats" title="统计"><span class="ic" data-ic="stats"></span></button>
-    <button class="iconbtn" id="btnQuickRefresh" data-i18n="quickRefresh" data-i18n-title="titleQuickRefresh" title="↻ 只检查新增图片（与重进页面相同）">↻ 新增</button>
-    <button class="iconbtn" id="btnRefreshComfy" title="强制重建 ComfyUI 索引"><span class="ic" data-ic="refresh"></span><span data-i18n="refreshComfy">ComfyUI</span></button>
-    <button class="iconbtn" id="btnRefreshWebui" title="强制重建 WebUI 索引"><span class="ic" data-ic="refresh"></span><span data-i18n="refreshWebui">WebUI</span></button>
-    <button class="iconbtn" id="btnRefreshVideo" data-i18n-title="refreshVideo" title="强制重建视频索引"><span class="ic" data-ic="refresh"></span></button>
-    <button class="iconbtn" id="btnFav" data-i18n-title="titleFav" title="只看收藏"><span class="ic" data-ic="star"></span></button>
-    <button class="iconbtn" id="btnTheme" data-i18n-title="titleTheme" title="明暗主题"><span class="ic" data-ic="theme"></span></button>
-    <button class="iconbtn" id="btnLang" data-i18n-title="titleLang" title="EN">EN</button>
-    <button class="iconbtn" id="btnSetup" data-i18n-title="titleSetup" title="设置"><span class="ic" data-ic="settings"></span></button>
-    <span class="count" id="count"></span>
   </div>
   <div class="adv" id="adv">
     <div class="f"><label data-i18n="fArtistMin">画师数 ≥</label><select id="artistMinSel">
@@ -964,6 +1562,7 @@
     </div>
   </div>
 
+
   <!-- 共享右侧画师串权重栏 -->
   <div class="artist-side">
     <div class="aw-title"><b data-i18n="awTitle">🎨 画师权重栏</b></div>
@@ -985,6 +1584,65 @@
     </div>
   </div>
 </div>
+
+  <!-- 🏷 提示词工作台（懒加载：点开才请求；三栏 分类树 / 标签网格 / 草稿） -->
+  <div id="promptView" class="prompt-view" hidden>
+    <div class="pv-cols">
+      <!-- 左：分类树 -->
+      <aside class="pv-side" id="pvTree"></aside>
+      <!-- 中：标签区 -->
+      <section class="pv-main">
+        <div class="pv-toolbar">
+          <input id="pvSearch" type="text" placeholder="搜索 tag 名 / 中文…">
+          <button class="iconbtn" id="pvSearchBtn">搜索</button>
+          <select id="pvSort">
+            <option value="count">热度 ↓</option>
+            <option value="name">名字 A-Z</option>
+            <option value="zh">中文</option>
+          </select>
+          <label class="pv-chk" title="只显示本地图库里有图的 tag（并配缩略图）">
+            <input type="checkbox" id="pvHasImg"> <span>只看有图</span>
+          </label>
+          <button class="iconbtn pv-llm" id="pvLlmBtn" title="打开后每 5 秒自动推荐">推荐：关</button>
+          <button class="iconbtn pv-expand" id="pvExpandBtn" title="用 DeepSeek 把草稿里的 tag 扩写成 MOSS 提示词">扩写</button>
+          <button class="iconbtn pv-expand-d" id="pvExpandDBtn" title="全类扩写：遍历各大类，按配额挑不冲突的 tag，再走 MOSS 散文">全类扩写</button>
+          <span class="pv-hint" id="pvHint"></span>
+        </div>
+        <div class="pv-crumbs" id="pvCrumbs"></div>
+        <div class="pv-rec-hd" id="pvRecHd" hidden>
+          <span class="pv-rec-dot"></span><b>AI 推荐（LLM）</b>
+          <span class="pv-rec-sub" id="pvRecSub"></span>
+        </div>
+        <div class="pv-grid" id="pvGrid"></div>
+        <div class="pv-more" id="pvMore" hidden><button class="iconbtn" id="pvMoreBtn">加载更多</button></div>
+      </section>
+      <!-- 右：草稿 -->
+      <aside class="pv-draft">
+        <div class="pv-dhead">草稿 <span id="pvDraftCount">0</span></div>
+        <div class="pv-expand-box" id="pvExpandBox" hidden>
+          <div class="pv-expand-hd"><span>扩写结果（MOSS）</span><button class="pv-expand-x" id="pvExpandClose">✕</button></div>
+          <textarea class="pv-ta pv-expand-out" id="pvExpandOut"></textarea>
+          <textarea class="pv-ta pv-expand-neg" id="pvExpandNeg" placeholder="扩写负向…"></textarea>
+
+          <div class="pv-dacts">
+            <button class="iconbtn" id="pvExpandCopy">复制</button>
+          </div>
+        </div>
+        <textarea id="pvPos" class="pv-ta" spellcheck="false" placeholder="正向提示词…"></textarea>
+        <textarea id="pvNeg" class="pv-ta" spellcheck="false" placeholder="负向提示词…"></textarea>
+        <div class="pv-extra-wrap">
+          <textarea id="pvExtra" class="pv-ta pv-extra" spellcheck="false" placeholder="额外要求（可选）…"></textarea>
+        </div>
+        <div class="pv-dacts">
+          <button class="iconbtn" id="pvCopyPos">复制正向</button>
+          <button class="iconbtn" id="pvCopyNeg">复制负向</button>
+          <button class="iconbtn" id="pvClearDraft">清空</button>
+        </div>
+        <div class="pv-dtl" id="pvDraftList"></div>
+      </aside>
+    </div>
+  </div>
+
 
   <!-- 画师作品弹窗 -->
   <div class="modal" id="awModal" style="z-index:200">
@@ -1169,10 +1827,16 @@
 <div class="setup" id="setup">
   <div class="card">
     <h3 data-i18n="setupTitle">Stable Diffusion WebUI 设置</h3>
-    <p data-i18n="setupDesc">图库的「WebUI」来源需要读取 SD WebUI 的 <b>outputs</b> 目录（生成的图片）与 <b>models</b> 目录（模型）。
-       请通过浏览按钮在文件夹中选择你的 SD WebUI 安装根目录（通常是含有 <b>outputs</b> 文件夹的那一层）。
-       不配置也能正常使用 ComfyUI 图库，之后可随时在此修改。</p>
+    <div class="row" style="flex-direction:column; align-items:stretch; gap:4px">
+      <label style="font-size:12.5px; color:var(--dim)">ComfyUI 根目录 <span style="color:var(--dim);font-size:11px">（首次发到新电脑只需选这一次）</span></label>
+      <div class="row" style="gap:6px; align-items:center; margin:0">
+        <input id="setupComfyRoot" type="text" readonly placeholder="选择 ComfyUI 文件夹（含 output 的那一层）">
+        <button class="iconbtn" id="btnBrowseComfy"><span class="ic" data-ic="folderOpen"></span><span data-i18n="browse">浏览…</span></button>
+      </div>
+      <div id="setupComfyOut" style="font-size:11px; color:var(--dim); word-break:break-all"></div>
+    </div>
     <div class="row">
+      <label style="font-size:12.5px; color:var(--dim); flex:0 0 auto">WebUI 根目录（可选）</label>
       <input id="setupPath" type="text" readonly data-i18n-ph="setupPathPh" placeholder="尚未选择目录">
       <button class="iconbtn" id="btnBrowse"><span class="ic" data-ic="folderOpen"></span><span data-i18n="browse">浏览…</span></button>
     </div>
@@ -1188,11 +1852,29 @@
     <div class="row" style="flex-wrap:wrap; gap:6px">
       <span id="afPreview" style="flex:1; font-size:11.5px; color:var(--dim); word-break:break-all"></span>
     </div>
+    <div class="row" style="flex-wrap:wrap; gap:6px; align-items:center">
+      <label for="setupTurbo" style="flex:0 0 auto; font-size:12.5px; color:var(--dim); display:flex; align-items:center">极速模式</label>
+      <input type="checkbox" id="setupTurbo" style="width:16px; height:16px; accent-color:var(--accent)">
+      <span style="flex:1; font-size:11px; color:var(--dim); min-width:200px">内存占用最低：一次只加载一页，幻灯片不预取（流畅度会有牺牲）</span>
+    </div>
+    <div class="row" style="flex-wrap:wrap; gap:6px; align-items:center; border-top:1px solid var(--line); padding-top:8px; margin-top:8px">
+      <b style="font-size:12.5px; color:var(--txt)">DeepSeek 推荐</b>
+      <span id="llmState" style="font-size:11.5px; color:var(--dim)">未配置</span>
+    </div>
+    <div class="row" style="flex-wrap:wrap; gap:6px; align-items:center">
+      <span style="font-size:12.5px; color:var(--dim); flex:1">支持 OpenAI / Anthropic / Gemini / DeepSeek / 通义千问 / 智谱 GLM / Kimi / OpenRouter / 中转站</span>
+      <button class="iconbtn" id="llmCfgBtn" data-i18n="btnApiCfg">API 配置…</button>
+    </div>
+    <div class="row" style="flex-wrap:wrap; gap:10px; align-items:center">
+      <span style="font-size:12.5px; color:var(--dim)">推荐模式</span>
+      <label style="font-size:12.5px; display:inline-flex; align-items:center; gap:4px; cursor:pointer"><input type="radio" name="llmMode" value="click" id="llmModeClick" checked> 点击手动</label>
+      <label style="font-size:12.5px; display:inline-flex; align-items:center; gap:4px; cursor:pointer"><input type="radio" name="llmMode" value="auto" id="llmModeAuto"> 自动轮询（每 5 秒）</label>
+    </div>
     <div class="row" style="flex-wrap:wrap; gap:6px">
       <label for="setupScan" data-i18n="scanLabel" style="flex:0 0 auto; font-size:12.5px; color:var(--dim); display:flex; align-items:center">图库扫描</label>
       <select id="setupScan" style="flex:1; min-width:200px; padding:5px 8px; border-radius:6px; background:var(--card); color:var(--txt); border:1px solid var(--line)">
-        <option value="incremental" data-i18n="scanInc">增量扫描（每次进来只看新增，快）</option>
-        <option value="full" data-i18n="scanFull">全量重建（每次最慢，索引异常时才用）</option>
+        <option value="incremental" data-i18n="scanInc">增量扫描</option>
+        <option value="full" data-i18n="scanFull">全量重建</option>
       </select>
     </div>
     <div class="row">
@@ -1220,6 +1902,7 @@
 
 <!-- 灯箱 -->
 <div class="toast" id="toast"></div>
+<div class="lora-card" id="loraCard" hidden></div>
 <div class="modal" id="modal">
   <span class="close" id="close">✕</span>
   <div class="box">
@@ -1240,6 +1923,12 @@
       </div>
       <div class="lb-artists" id="mArtists" hidden></div>
       <div class="param-grid" id="mparams"></div>
+      <div class="time-lora" id="mTimeLora" hidden>
+        <div class="pbadge tl-time" id="mtimeBox" hidden>
+          <div class="pl" id="mtimeLbl">耗时</div><div class="pv" id="mtimeVal"></div>
+        </div>
+        <div class="lora-row" id="mloras" hidden></div>
+      </div>
       <div class="sec-title" data-i18n="modalPrompt">正面提示词</div>
       <div class="pos" id="mpos"></div>
       <div class="meta-raw" id="mraw"></div>
@@ -1264,7 +1953,7 @@ const I18N = {
   zh: {
     title: "Gallery4ComfyUI", subComfy: "ComfyUI 图片", subWebui: "WebUI 图片", subFav: "收藏",
     tabComfy: "ComfyUI", tabWebui: "WebUI", tabVideo: "视频", tabArtist: "画师", tabFav: "收藏",
-    tabArtlib: "画师库",
+    tabArtlib: "画师库", tabPrompt: "提示词",
     alSearchPh: "搜索画师名（如 dairi）…", alThemePh: "题材/版权关键词…", alLoading: "点击加载画师库…",
     alSortPosts: "作品数 ↓", alSortPostsAsc: "作品数 ↑", alSortName: "按名字",
     alArchetype: "全部类型", alOrigin: "全部来源", alRating: "全部向性",
@@ -1306,6 +1995,9 @@ const I18N = {
     modalPrompt: "正面提示词",
     lblSeed: "种子", lblSteps: "步数", lblCfg: "CFG", lblSampler: "采样器",
     lblScheduler: "调度器", lblSize: "尺寸", lblModel: "模型", lblSize2: "大小",
+    lblTime: "耗时", lblTimeEn: "Time",
+    lblLoras: "LoRA", loraWords: "触发词", loraSample: "示例提示词",
+    loraNoInfo: "这个 LoRA 没有资料（缺 weilin-info.json）", loraLoading: "读取中…",
     lblFav: "收藏", lblFaved: "已收藏", loraRoot: "根目录",
     unitSteps: "步", fAll: "全部", fModel: "模型",
     advInit: "请选择 tag 或条件开始搜索", delTitle: "删除",
@@ -1332,8 +2024,8 @@ const I18N = {
     favFilterArtist: "只看画师",
     favFilterChain: "只看画师串",
     scanLabel: "图库扫描",
-    scanInc: "增量扫描（每次进来只看新增，快）",
-    scanFull: "全量重建（每次最慢，索引异常时才用）",
+    scanInc: "增量扫描",
+    scanFull: "全量重建",
     setupDesc: "图库的「WebUI」来源需要读取 SD WebUI 的 <b>outputs</b> 目录（生成的图片）与 <b>models</b> 目录（模型）。请通过浏览按钮在文件夹中选择你的 SD WebUI 安装根目录（通常是含有 <b>outputs</b> 文件夹的那一层）。不配置也能正常使用 ComfyUI 图库，之后可随时在此修改。",
     setupPathPh: "尚未选择目录", browse: "浏览…", save: "保存", skip: "跳过",
     setupSaved: "✅ 已保存", setupValid: "✅ 目录有效，已保存",
@@ -1351,11 +2043,19 @@ const I18N = {
     aiEroRatio: "色气度", aiSexTags: "涩涩特色", aiSoftTags: "氛围", aiDeprecated: "已废弃",
     aiArtlib: "Danbooru 库", aiLocal: "本地用过", aiEmpty: "（无）",
     aiBigBack: "返回图库", aiWorks: "🖼 作品库",
-  },
+  
+    btnApiCfg: "API 配置…",
+    apiCfgTitle: "API 配置",
+    apiCfgProvider: "供应商",
+    apiCfgBaseUrl: "Base URL",
+    apiCfgModel: "模型",
+    apiCfgKey: "API Key",
+    apiCfgReasoning: "思考强度",
+    apiCfgHint: "不同供应商的「关闭思考」参数不一样（OpenAI: reasoning_effort=none；DeepSeek/智谱: thinking.type=disabled；通义: enable_thinking=false；Gemini: thinkingBudget=0；Anthropic: thinking.type=disabled），程序会自动换算。中转站一般按 OpenAI 兼容处理。"},
   en: {
     title: "Gallery4ComfyUI", subComfy: "ComfyUI Images", subWebui: "WebUI Images", subFav: "Favorites",
     tabComfy: "ComfyUI", tabWebui: "WebUI", tabVideo: "Videos", tabArtist: "Artists", tabFav: "Fav",
-    tabArtlib: "Artists DB",
+    tabArtlib: "Artists DB", tabPrompt: "Prompts",
     alSearchPh: "Search artist name (e.g. dairi)…", alThemePh: "Theme/copyright keyword…", alLoading: "Click to load artist DB…",
     alSortPosts: "Posts ↓", alSortPostsAsc: "Posts ↑", alSortName: "By name",
     alArchetype: "All types", alOrigin: "All origins", alRating: "All ratings",
@@ -1396,6 +2096,9 @@ const I18N = {
     modalPrompt: "Positive prompt",
     lblSeed: "Seed", lblSteps: "Steps", lblCfg: "CFG", lblSampler: "Sampler",
     lblScheduler: "Scheduler", lblSize: "Size", lblModel: "Model", lblSize2: "Size",
+    lblTime: "Time",
+    lblLoras: "LoRA", loraWords: "Trigger words", loraSample: "Sample prompt",
+    loraNoInfo: "No info for this LoRA (weilin-info.json missing)", loraLoading: "Loading…",
     lblFav: "Favorite", lblFaved: "Favorited", loraRoot: "Root",
     unitSteps: " steps", fAll: "All", fModel: "Model",
     advInit: "Select tags or conditions to search", delTitle: "Delete",
@@ -1422,8 +2125,8 @@ const I18N = {
     favFilterArtist: "Artists only",
     favFilterChain: "Chains only",
     scanLabel: "Library scan",
-    scanInc: "Incremental (fast; only new files on entry)",
-    scanFull: "Full rebuild (slow; only when index is broken)",
+    scanInc: "Incremental",
+    scanFull: "Full rebuild",
     setupDesc: "The \"WebUI\" source needs SD WebUI's <b>outputs</b> (generated images) and <b>models</b> folders. Browse and pick your SD WebUI install root (the folder containing <b>outputs</b>). Not configuring is fine — the ComfyUI gallery works regardless; you can change this anytime.",
     setupPathPh: "No folder selected", browse: "Browse…", save: "Save", skip: "Skip",
     setupSaved: "✅ Saved", setupValid: "✅ Valid folder, saved",
@@ -1441,10 +2144,1026 @@ const I18N = {
     aiEroRatio: "Ero ratio", aiSexTags: "Fetish focus", aiSoftTags: "Vibe", aiDeprecated: "Deprecated",
     aiArtlib: "Danbooru DB", aiLocal: "Local", aiEmpty: "(none)",
     aiBigBack: "Back to gallery", aiWorks: "🖼 Works",
-  }
+  },
+    btnApiCfg: "API Config…",
+    apiCfgTitle: "API Config",
+    apiCfgProvider: "Provider",
+    apiCfgBaseUrl: "Base URL",
+    apiCfgModel: "Model",
+    apiCfgKey: "API Key",
+    apiCfgReasoning: "Reasoning effort",
+    apiCfgHint: "Each provider has a different way to turn off thinking (OpenAI: reasoning_effort=none; DeepSeek / Zhipu: thinking.type=disabled; Qwen: enable_thinking=false; Gemini: thinkingBudget=0; Anthropic: thinking.type=disabled). The app converts it automatically. Relay/proxy services are treated as OpenAI-compatible."
 };
-let LANG = localStorage.getItem("gallery4comfyui-lang") || "zh";
-function t(key){ return (I18N[LANG] && I18N[LANG][key]) || I18N.zh[key] || key; }
+let LANG = localStorage.getItem("gallery4comfyui-lang") || ((navigator.language || "").toLowerCase().indexOf("zh") === 0 ? "zh" : "en");
+function t(key){ const L = I18N[LANG]; if(L && L[key] !== undefined) return L[key]; if(I18N.zh[key] !== undefined) return I18N.zh[key]; return key; }
+/** 中文 → 英文（界面消息/提示）（EN 模式时用；未收录的原样返回） */
+const I18N_MSG = {
+  "请先在上方选择一个 LoRA": "Please select a LoRA first",
+  "已保存": "Saved",
+  "保存失败": "Save failed",
+  "已新建：": "Created: ",
+  "已新建大类：": "Created category: ",
+  "先新建一个大类": "Create a category first",
+  "已新建子类：": "Created sub-category: ",
+  "已添加 tag：": "Added tag: ",
+  "先输入英文 tag": "Enter an English tag first",
+  "名字不能空": "Name cannot be empty",
+  "已重命名：": "Renamed: ",
+  "已加入草稿：": "Added to draft: ",
+  "已在草稿里": "Already in draft",
+  "先在草稿里选些 tag": "Select some tags in the draft first",
+  "推荐已开启（自动，每 5 秒）": "Recommendations ON (auto, every 5s)",
+  "推荐已开启（手动）": "Recommendations ON (manual)",
+  "已保存提示词": "Prompt saved",
+  "已删除：": "Deleted: ",
+  "收藏失败": "Favorite failed",
+  "草稿为空，先选几个 tag": "Draft is empty — select some tags first",
+  "全类扩写完成": "Category expansion done",
+  "全类扩写失败": "Category expansion failed",
+  "扩写完成": "Expansion done",
+  "扩写失败": "Expansion failed",
+  "已复制": "Copied",
+  "已复制正向": "Copied positive",
+  "已复制负向": "Copied negative",
+  "加载失败": "Load failed",
+  "删除": "Delete",
+  "＋ 新建": "＋ New",
+  "＋ 新建子类": "＋ New sub",
+  "＋ 添加 tag": "＋ Add tag",
+  "＋ 新建大类": "＋ New category",
+  "新建提示词": "New prompt",
+  "新建": "New",
+  "添加 tag": "Add tag",
+  "内容空": "Content is empty",
+  "名称无效": "Invalid name",
+  "未配置 API key": "API key not configured",
+  "未配置 DeepSeek API key（设置里填）": "DeepSeek API key not configured (set it in Settings)",
+  "未配置 DeepSeek API key，请先到设置里填写": "DeepSeek API key not configured — set it in Settings",
+  "请填写模型名": "Please enter a model name",
+  "AI 没给出名字": "AI returned no name",
+  "空路径": "Empty path",
+  "目录不存在": "Directory does not exist",
+  "父目录不存在": "Parent directory does not exist",
+  "缺路径": "Missing path",
+  "缺 tag/file": "Missing tag/file",
+  "不允许的地址": "Address not allowed",
+  "越权访问": "Access denied",
+  "当前已是最新版本": "Already up to date",
+  "更新包还没准备好": "Update package not ready",
+  "没有可回滚的旧版本": "No previous version to roll back to",
+  "没有指定要打包的图片": "No images specified to pack",
+  "音频模块不可用": "Audio module unavailable",
+  "目标目录不存在（先在弹窗里选一个文件夹）": "Target directory does not exist (pick a folder first)",
+  "索引还在构建中": "Index is still building",
+};
+/** EN 模式下把中文提示翻成英文 */
+
+/** 纯中文短语 → 英文（autoEnText 用） */
+const TEXT_EN = {
+ "0 张": "0 images",
+ "2（多画师/画师串）": "2 (multiple artists / artist chain)",
+ "3D/拟真渲染": "3D / Realistic render",
+ "Advanced Search / 高级搜索": "Advanced Search",
+ "AI 没给出名字": "AI returned no name",
+ "Anima：@画师名（下划线转空格）": "Anima: @artist_name (underscores → spaces)",
+ "BL/腐向专精": "BL / Yaoi",
+ "ComfyUI 图片": "ComfyUI images",
+ "ComfyUI 根目录": "ComfyUI root folder",
+ "Danbooru 库": "Danbooru DB",
+ "DeepSeek 推荐": "DeepSeek recommendations",
+ "Favorites only / 仅看收藏": "Favorites only",
+ "Filters / 筛选": "Filters",
+ "Fullscreen / 全屏观看": "Fullscreen",
+ "Language / 语言": "Language",
+ "PNG 信息": "PNG info",
+ "R18情色向画师": "R18 artists",
+ "R18词": "R18 tags",
+ "Refresh index / 刷新索引": "Refresh index",
+ "Settings / 设置": "Settings",
+ "Stable Diffusion WebUI 设置": "Stable Diffusion WebUI",
+ "Statistics / 统计": "Statistics",
+ "Toggle theme / 切换主题": "Toggle theme",
+ "WebUI 图片": "WebUI images",
+ "WebUI 根目录（可选）": "WebUI root folder (optional)",
+ "ℹ 简介": "ℹ About",
+ "↑ 上级目录": "↑ Parent folder",
+ "↗ 原图": "↗ Original",
+ "↻ 只检查新增图片（与重进页面相同）": "↻ Check new images only (same as reopening page)",
+ "↻ 新增": "↻ New",
+ "↻ 检查新增图片…": "↻ Checking new images…",
+ "★ 已加入": "★ Added",
+ "★ 已收藏": "★ Favorited",
+ "★ 已收藏：": "★ Favorited: ",
+ "★ 收藏": "★ Favorites",
+ "☆ 收藏": "☆ Favorite",
+ "☆ 未收藏": "☆ Not favorited",
+ "⚠ 加载失败": "⚠ Load failed",
+ "⚠ 已废弃": "⚠ Deprecated",
+ "⚠️ 检查更新失败（": "⚠️ Update check failed (",
+ "✅ 已保存": "✅ Saved",
+ "✅ 已加入「": "✅ Added to ",
+ "✅ 已是最新版本 v": "✅ Up to date v",
+ "✅ 已更新到 v": "✅ Updated to v",
+ "✅ 本库用过": "✅ Used in library",
+ "✅ 目录有效，已保存": "✅ Valid folder, saved",
+ "✕ 关闭": "✕ Close",
+ "❌ 打包失败（": "❌ Pack failed (",
+ "❌ 本库未用过（占位）": "❌ Not used in library (placeholder)",
+ "⧉ 复制提示词": "⧉ Copy prompt",
+ "⬇ 下载": "⬇ Download",
+ "一块区域不刷新": "a region won't refresh",
+ "上一页": "Prev",
+ "上杉": "Upper garment",
+ "上次检查失败：": "Last check failed: ",
+ "上级目录": "Parent",
+ "上衣": "Top",
+ "下一页": "Next",
+ "下载": "Download",
+ "下载完成，点击「重启并更新」": "Download complete — click “Restart & Update”",
+ "不允许的地址": "Address not allowed",
+ "不限": "Any",
+ "与袜子互动": "With socks",
+ "与裙子互动": "With skirt",
+ "与裤子互动": "With pants",
+ "中": "Medium",
+ "中文": "中文",
+ "中文名（可留空）": "Chinese name (optional)",
+ "中文名（可留空，保存后自动生成）": "Chinese name (empty = auto-generate)",
+ "主体": "Subject",
+ "主要版权": "Main copyright",
+ "主角动作": "Main action",
+ "主页": "Homepage",
+ "主题": "Theme",
+ "乐器": "Instruments",
+ "二次元角色": "Anime character",
+ "云": "Clouds",
+ "人": "People",
+ "人物": "People",
+ "仅看收藏 / Favorites only": "Favorites only",
+ "从画师串移除": "Remove from chain",
+ "休闲装": "Casual wear",
+ "传统手绘媒介": "Traditional media",
+ "作品": "Works",
+ "作品数": "Posts",
+ "作品数 ↑": "Posts ↑",
+ "作品数 ↓": "Posts ↓",
+ "例如：white_hair, blue_eyes": "e.g. white_hair, blue_eyes",
+ "例如：发色": "e.g. hair color",
+ "例如：我的人设": "e.g. My persona",
+ "例如：日常人像": "e.g. daily portrait",
+ "例如：白发蓝眼": "e.g. white hair blue eyes",
+ "保存": "Save",
+ "保存 Key": "Save Key",
+ "保存中…": "Saving…",
+ "保存失败": "Save failed",
+ "像素/复古画师": "Pixel / Retro artists",
+ "元数据": "Meta",
+ "先在草稿里选些 tag": "Select some tags in the draft first",
+ "先新建一个大类": "Create a category first",
+ "先添加画师": "Add artists first",
+ "先输入英文 tag": "Enter an English tag first",
+ "先进入一个文件夹再选择": "Enter a folder first",
+ "光照": "Lighting",
+ "光环": "Halo",
+ "全屏观看 / Fullscreen": "Fullscreen",
+ "全类扩写": "Category expansion",
+ "全类扩写 · 按分类挑选": "Category expansion · pick by category",
+ "全类扩写中…": "Category expanding…",
+ "全类扩写失败": "Category expansion failed",
+ "全类扩写完成": "Category expansion done",
+ "全类扩写完成（已生成 MOSS 散文）": "Category expansion done (MOSS prose generated)",
+ "全类扩写：遍历各大类，按配额挑不冲突的 tag，再走 MOSS 散文": "Category expansion: walk every category, pick non-conflicting tags by quota, then MOSS prose",
+ "全部": "All",
+ "全部 LoRA": "All LoRA",
+ "全部主体": "All subjects",
+ "全部加入草稿": "Add all to draft",
+ "全部向性": "All orientations",
+ "全部技法": "All techniques",
+ "全部来源": "All sources",
+ "全部模型": "All models",
+ "全部类型": "All types",
+ "全量重建（每次最慢，索引异常时才用）": "Full rebuild (slowest — only when index is broken)",
+ "共": "Total",
+ "关闭": "Close",
+ "其他": "Other",
+ "其他功能": "More tools",
+ "其他功能 / More tools": "More tools",
+ "其他动作": "Other actions",
+ "其他构图": "Other composition",
+ "其他画师": "Other artists",
+ "其他表情": "Other expressions",
+ "其它物品": "Other objects",
+ "兽耳/亚人专精": "Kemono / Demihuman",
+ "内存占用最低：一次只加载一页，幻灯片不预取（流畅度会有牺牲）": "Lowest memory: load one page at a time, no slideshow prefetch (less smooth)",
+ "内容": "Content",
+ "内容空": "Content is empty",
+ "写实": "Realistic",
+ "准备下载…（收藏和配置会自动备份）": "Preparing download… (favorites & config are backed up automatically)",
+ "分级": "Rating",
+ "切换主题 / Toggle theme": "Toggle theme",
+ "创建失败": "Create failed",
+ "删除": "Delete",
+ "删除失败": "Delete failed",
+ "删除收藏夹「": "Delete folder ",
+ "删除自定义子类": "Delete custom sub-category",
+ "删除这个分类（连同下面的子类和 tag）？": "Delete this category (with sub-categories and tags)?",
+ "制服": "Uniform",
+ "刷新失败": "Refresh failed",
+ "刷新索引 / Refresh index": "Refresh index",
+ "加入": "Add",
+ "加入收藏夹：": "Add to folder: ",
+ "加入画师串": "Add to artist chain",
+ "加载中": "Loading",
+ "加载中…": "Loading…",
+ "加载失败": "Load failed",
+ "加载更多": "Load more",
+ "动作": "Actions",
+ "动作表情": "Actions",
+ "动漫": "Anime",
+ "动物": "Animals",
+ "单色线稿派": "Monochrome / Lineart",
+ "历史 tag（点击加入搜索，按使用次数）": "History tags (click to add, by usage count)",
+ "原创角色设计师": "OC designers",
+ "原图": "Original",
+ "反向提示词": "Negative",
+ "发现新版本": "Update available",
+ "发饰": "Hair ornaments",
+ "取消": "Cancel",
+ "取消选择": "Deselect",
+ "只显示本地图库里有图的 tag（并配缩略图）": "Show only tags with local images (with thumbnails)",
+ "只看收藏": "Favorites only",
+ "只看收藏画师": "Favorited artists only",
+ "只看有图": "With image only",
+ "只看画师": "Artists only",
+ "只看画师串": "Chains only",
+ "同人角色专精": "Fan character specialists",
+ "名字 A-Z": "Name A-Z",
+ "名字不能空": "Name cannot be empty",
+ "名称不能为空": "Name cannot be empty",
+ "名称无效": "Invalid name",
+ "含 models": "has models",
+ "含 outputs": "has outputs",
+ "哭": "Crying",
+ "啪": "Snap",
+ "嘴": "Mouth",
+ "嘴巴": "Mouth",
+ "回到上一版（更新前自动保留的）": "Roll back to previous version (auto-kept before update)",
+ "回滚": "Rollback",
+ "回滚失败：": "Rollback failed: ",
+ "围巾": "Scarf",
+ "图库扫描": "Gallery scan",
+ "图库的「WebUI」来源需要读取 SD WebUI 的": "Gallery's WebUI source needs SD WebUI's ",
+ "图库输出：": "Gallery output: ",
+ "图片已复制": "Image copied",
+ "地板": "Floor",
+ "场景": "Scenes",
+ "场景/背景插画师": "Scene / Background artists",
+ "场景环境": "Scenes & Environment",
+ "城市": "City",
+ "基础动作": "Basic actions",
+ "增量扫描（每次进来只看新增，快）": "Incremental scan (only new files, fast)",
+ "备注": "Note",
+ "备注已保存": "Note saved",
+ "复制": "Copy",
+ "复制图片": "Copy image",
+ "复制图片失败": "Copy image failed",
+ "复制提示词": "Copy prompt",
+ "复制正向": "Copy positive",
+ "复制画师 tag": "Copy artist tag",
+ "复制负向": "Copy negative",
+ "外套": "Coat",
+ "大": "Large",
+ "大小": "Size",
+ "大类名称": "Category name",
+ "大类名称…": "Category name…",
+ "大自然": "Nature",
+ "天气": "Weather",
+ "天空": "Sky",
+ "头": "Head",
+ "头发": "Hair",
+ "头饰": "Headwear",
+ "奇幻/魔法题材": "Fantasy / Magic",
+ "子类名称": "Sub-category name",
+ "子类名称…": "Sub-category name…",
+ "季节": "Season",
+ "学习用品": "School supplies",
+ "宋抹": "Song-style bandeau",
+ "定性": "Qualitative",
+ "室内": "Indoor",
+ "室外": "Outdoor",
+ "家具": "Furniture",
+ "宽 ≥": "Width ≥",
+ "对象": "Object",
+ "封面": "Cover",
+ "小": "Small",
+ "小装饰": "Small ornaments",
+ "尚未选择目录": "No folder selected",
+ "尺寸": "Size",
+ "尾巴": "Tail",
+ "屏蔽 >": "Blocked >",
+ "已保存": "Saved",
+ "已保存提示词": "Prompt saved",
+ "已删除：": "Deleted: ",
+ "已加入画师串：": "Added to chain: ",
+ "已加入草稿：": "Added to draft: ",
+ "已取消收藏": "Unfavorited",
+ "已取消收藏画师：": "Unfavorited artist: ",
+ "已取消收藏：": "Unfavorited: ",
+ "已在画师串中": "Already in chain",
+ "已在草稿里": "Already in draft",
+ "已复制": "Copied",
+ "已复制正向": "Copied positive",
+ "已复制画师：": "Copied artist: ",
+ "已复制负向": "Copied negative",
+ "已废弃": "Deprecated",
+ "已恢复原名": "Restored original name",
+ "已打包": "Packed",
+ "已收藏": "Favorited",
+ "已收藏画师串：": "Saved chain: ",
+ "已收藏画师：": "Favorited artist: ",
+ "已收藏（右键取消）": "Favorited (right-click to undo)",
+ "已新建大类：": "Created category: ",
+ "已新建子类：": "Created sub-category: ",
+ "已新建：": "Created: ",
+ "已新建：xxx": "Created: xxx",
+ "已检查新增图片": "Checked new images",
+ "已添加 tag：": "Added tag: ",
+ "已移出「": "Removed from ",
+ "已设为封面": "Cover set",
+ "已载入画师串：": "Loaded chain: ",
+ "已选": "Selected",
+ "已选 0 张": "0 selected",
+ "已配置": "Configured",
+ "已重命名：": "Renamed: ",
+ "已重置为最新图": "Reset to newest",
+ "帽子": "Hat",
+ "年龄": "Age",
+ "幻灯片": "Slideshow",
+ "床上用品": "Bedding",
+ "开心": "Happy",
+ "张": "images",
+ "张 →": "images →",
+ "张（Danbooru 收录）": " (Danbooru posts)",
+ "张）": ")",
+ "强制重建 ComfyUI 索引": "Force rebuild ComfyUI index",
+ "强制重建 WebUI 索引": "Force rebuild WebUI index",
+ "强制重建视频索引": "Force rebuild video index",
+ "当前 v": "Current v",
+ "当前已是最新版本": "Already up to date",
+ "当前正在看的源": "Current source",
+ "想换到 C 盘却怎么都回不到盘符列表": "Trying to switch to C: but can't get back to drive list",
+ "我的妈妈死了": "My mom is dead",
+ "我的鬼子学院": "My Hero Academia (blocked)",
+ "所在位置": "Location",
+ "手": "Hand",
+ "手动下载": "Manual download",
+ "手套": "Gloves",
+ "手臂": "Arms",
+ "手部动作": "Hand actions",
+ "打包中…": "Packing…",
+ "打包全部结果": "Pack all results",
+ "打包此 LoRA 全部图片（按大模型分子目录）": "Pack all images of this LoRA (by checkpoint subfolder)",
+ "打包选中": "Pack selected",
+ "打开 Danbooru 主页": "Open Danbooru page",
+ "打开位置失败": "Open location failed",
+ "打开后每 5 秒自动推荐": "Auto-recommend every 5s when on",
+ "打开幻灯片": "Open slideshow",
+ "扩写": "Expand",
+ "扩写中…": "Expanding…",
+ "扩写失败": "Expansion failed",
+ "扩写完成": "Expansion done",
+ "扩写结果（MOSS）": "Expansion result (MOSS)",
+ "扩写负向…": "Expansion negative…",
+ "技法": "Technique",
+ "折叠/展开左侧": "Collapse / expand sidebar",
+ "披帛": "Pibo (shawl)",
+ "拉框": "Drag-select",
+ "拖入哪个收藏夹？（输入名称）": "Into which folder? (type name)",
+ "拖入收藏夹…": "Drag into folder…",
+ "拖动图片到左侧收藏夹 · 按住空白处拉框多选": "Drag images to the left favorites · Hold on empty area to box-select",
+ "挂到哪个节点": "Which node to attach to",
+ "指甲": "Nail",
+ "按名字": "By name",
+ "按图片数": "By image count",
+ "按最后使用": "By last used",
+ "按首次使用": "By first used",
+ "排序": "Sort",
+ "推荐已开启（手动）": "Recommendations on (manual)",
+ "推荐已开启（自动，每 5 秒）": "Recommendations on (auto, every 5s)",
+ "推荐模式": "Recommendation mode",
+ "推荐：关": "Recommend: Off",
+ "推荐：开": "Recommend: On",
+ "推荐：开（自动）": "Recommend: On (auto)",
+ "提示词": "Prompt",
+ "提示词内容（可多行）": "Prompt content (multi-line)",
+ "提示词已复制": "Prompt copied",
+ "搜索": "Search",
+ "搜索 tag 名 / 中文…": "Search tag name / Chinese…",
+ "搜索文件名 / 提示词…": "Search filename / prompt…",
+ "搜索画师…": "Search artist…",
+ "搜索画师名…": "Search artist name…",
+ "搜索画师名（如 dairi）…": "Search artist name (e.g. dairi)…",
+ "搜：": "Search:",
+ "擅长 · 特色": "Specialty · Features",
+ "收藏": "Favorite",
+ "收藏名称": "Favorite name",
+ "收藏失败": "Failed to favorite",
+ "收藏夹": "Favorites",
+ "收藏夹已存在": "Favorite already exists",
+ "收藏画师": "Favorite artist",
+ "收藏这个画师串": "Favorite this artist string",
+ "效果": "Effect",
+ "数据源": "Data source",
+ "数码设备": "Digital devices",
+ "文件名": "Filename",
+ "文件夹默认折叠，点击展开": "Folders collapsed by default, click to expand",
+ "文字": "Text",
+ "文字标记": "Text tag",
+ "新名字": "New name",
+ "新建": "New",
+ "新建什么？": "New what?",
+ "新建大类": "New category",
+ "新建失败": "Failed to create",
+ "新建子类": "New subcategory",
+ "新建子类（不给父母 → 也可新建顶层）": "New subcategory (no parent → creates top-level)",
+ "新建提示词": "New prompt",
+ "新建收藏夹": "New collection",
+ "新建文件夹": "New folder",
+ "新建文件夹名称：": "New folder name:",
+ "新建自定义提示词": "New custom prompt",
+ "新收藏夹名称：": "New collection name:",
+ "无法获取版本信息（点击重试）": "Unable to get version info (click to retry)",
+ "日常/治愈系": "Slice-of-life/Healing",
+ "时间": "Time",
+ "明暗主题": "Light/Dark theme",
+ "暂无": "None",
+ "暂无 tag 统计": "No tag stats yet",
+ "更新包还没准备好": "Update package not ready yet",
+ "更新失败：": "Update failed:",
+ "最后一页": "Last page",
+ "最后使用": "Last used",
+ "最新": "Newest",
+ "最旧": "Oldest",
+ "服装": "Clothing",
+ "服饰": "Apparel",
+ "未分类": "Uncategorized",
+ "未命名": "Untitled",
+ "未知原因": "Unknown reason",
+ "未知错误": "Unknown error",
+ "未配置": "Not configured",
+ "未配置 API key": "API key not configured",
+ "未配置 DeepSeek API key（设置里填）": "DeepSeek API key not configured (set in Settings)",
+ "未配置 SD WebUI 源 — 点右上角 ⚙ 设置根目录后可用": "SD WebUI source not configured — click ⚙ at top right to set root directory",
+ "本地": "Local",
+ "本地用过": "Used locally",
+ "本库没有该画师的作品：": "No works by this artist in this library:",
+ "本库用过": "Used in this library",
+ "机甲/军事题材": "Mecha/Military",
+ "材质": "Material",
+ "来源": "Source",
+ "极速模式": "Turbo mode",
+ "构图": "Composition",
+ "某块区域不刷新": "Some areas do not refresh",
+ "标题（留空由 AI 自动命名）": "Title (leave blank for AI auto-naming)",
+ "根目录": "Root directory",
+ "梗图": "Memes",
+ "检查失败": "Check failed",
+ "检查更新失败": "Failed to check for updates",
+ "植物": "Plants",
+ "模型": "Model",
+ "模型分布（": "Model distribution (",
+ "次": "times",
+ "正向提示词": "Positive prompt",
+ "正向提示词…": "Positive prompt…",
+ "正在加载画师库（首次较慢）…": "Loading artist library (slower the first time)…",
+ "正在回滚到上一版…": "Rolling back to the previous version…",
+ "正在扫": "Scanning",
+ "正在更新…": "Updating…",
+ "正在重启…": "Restarting…",
+ "正在重启并替换文件，请稍候…": "Restarting and replacing files, please wait…",
+ "正装": "Formal wear",
+ "正面提示词": "Positive prompt",
+ "步": "steps",
+ "步数": "Steps",
+ "步数 ≤": "Steps ≤",
+ "步数 ≥": "Steps ≥",
+ "武器": "Weapons",
+ "每页": "Per page",
+ "氛围": "Atmosphere",
+ "水": "Water",
+ "水印": "Watermark",
+ "汉服": "Hanfu",
+ "汗": "Sweat",
+ "没有作品": "No works",
+ "没有匹配的图片": "No matching images",
+ "没有匹配的画师": "No matching artists",
+ "没有可回滚的旧版本": "No previous version available for rollback",
+ "没有找到图片": "No images found",
+ "没有指定要打包的图片": "No images specified for packaging",
+ "没有画师 / 请先重建索引": "No artists / Please rebuild index first",
+ "没有结果": "No results",
+ "泳装": "Swimsuit",
+ "浏览…": "Browse…",
+ "浴室": "Bathroom",
+ "涩涩特色": "NSFW features",
+ "添加 tag": "Add tag",
+ "添加失败": "Failed to add",
+ "添加提示词": "Add prompt",
+ "清空": "Clear",
+ "游戏": "Game",
+ "漫画": "Manga",
+ "漫画/剧情向": "Manga/Story",
+ "点了没反应": "No response on click",
+ "点击加载画师库…": "Click to load artist library…",
+ "点击复制": "Click to copy",
+ "点击左侧图片查看参数": "Click an image on the left to view parameters",
+ "点击手动": "Click manually",
+ "点击检查更新": "Click to check for updates",
+ "热度 ↓": "Popularity ↓",
+ "父目录不存在": "Parent directory does not exist",
+ "父节点": "Parent node",
+ "牙齿": "Teeth",
+ "物品": "Objects",
+ "特写镜头": "Close-up shot",
+ "特征签名": "Feature signature",
+ "环境": "Environment",
+ "生气": "Angry",
+ "用 DeepSeek 把草稿里的 tag 扩写成 MOSS 提示词": "Use DeepSeek to expand draft tags into MOSS prompts",
+ "用浏览器手动下载": "Download manually in browser",
+ "画师": "Artist",
+ "画师串": "Artist string",
+ "画师串收藏": "Artist string favorites",
+ "画师串是空的": "Artist string is empty",
+ "画师串格式": "Artist string format",
+ "画师库": "Artist library",
+ "画师库加载失败": "Failed to load artist library",
+ "画师数 ≥": "Artist count ≥",
+ "画笔": "Brush",
+ "画质": "Image quality",
+ "画面": "Image",
+ "百合专精": "Yuri Specialist",
+ "百褶裙": "Pleated Skirt",
+ "皮肤": "Skin",
+ "盔甲": "Armor",
+ "盘符列表": "Drive List",
+ "目录不存在": "Directory does not exist",
+ "目录（生成的图片）与": "Directory (generated images) and",
+ "目标目录不存在（先在弹窗里选一个文件夹）": "Target directory does not exist (select a folder in the dialog first)",
+ "眉毛": "Eyebrows",
+ "真人": "Real Person",
+ "眼泪": "Tears",
+ "眼睛": "Eyes",
+ "眼镜": "Glasses",
+ "瞳孔": "Pupils",
+ "短衫": "Shirt",
+ "确定": "OK",
+ "示例提示词": "Example Prompt",
+ "种子": "Seed",
+ "移出本夹": "Remove from Folder",
+ "稍后": "Later",
+ "空目录": "Empty Directory",
+ "空路径": "Empty Path",
+ "穿戴": "Outfit",
+ "立即更新": "Update Now",
+ "站住": "Stand",
+ "笑": "Smile",
+ "第 1 / 1 页": "Page 1 / 1",
+ "第一页": "First Page",
+ "筛选": "Filter",
+ "筛选 / Filters": "Filter / Filters",
+ "简介": "Description",
+ "类型": "Type",
+ "粘贴完整提示词…": "Paste full prompt…",
+ "系带": "Straps",
+ "素描": "Sketch",
+ "索引中：": "Indexing:",
+ "索引已刷新": "Index refreshed",
+ "索引构建中，请稍候…": "Building index, please wait…",
+ "索引还在构建中": "Index is still being built",
+ "结果集多大": "Result set size",
+ "统计": "Stats",
+ "统计 / Statistics": "Stats / Statistics",
+ "综合向插画师": "General illustrators",
+ "缺 tag/file": "Missing tag/file",
+ "缺路径": "Missing path",
+ "网格": "Grid",
+ "网格密度": "Grid density",
+ "翅膀": "Wings",
+ "翻页形同虚设": "Pagination is useless",
+ "耗时": "Elapsed",
+ "耳朵": "Ears",
+ "耳饰": "Earrings",
+ "肩部": "Shoulders",
+ "背景": "Background",
+ "胸部": "Chest",
+ "脚": "Feet",
+ "脸": "Face",
+ "脸型": "Face shape",
+ "腰部": "Waist",
+ "腹部": "Abdomen",
+ "腿": "Legs",
+ "腿部动作": "Leg pose",
+ "臀部": "Hips",
+ "自动轮询（每 5 秒）": "Auto-poll (every 5s)",
+ "舌头": "Tongue",
+ "色气度": "Sensuality",
+ "艺术家风格": "Artist style",
+ "艺术派系": "Art movement",
+ "艺术类型": "Art type",
+ "艺术风格": "Art style",
+ "花纹": "Patterns",
+ "英文 tag（单个或一长串，可多行）…": "English tags (one or a long string, multiline)…",
+ "英文 tag（可单个或一长串）": "English tags (one or a long string)",
+ "草稿": "Draft",
+ "草稿为空": "Draft is empty",
+ "草稿为空，先选几个 tag": "Draft is empty; select some tags first",
+ "药丸": "Pill",
+ "落定": "Settled",
+ "蔑视": "Contempt",
+ "表情": "Expression",
+ "表情动作": "Facial expression",
+ "袜子": "Socks",
+ "装饰": "Decoration",
+ "裙子": "Skirt",
+ "裤子": "Pants",
+ "视频": "Video",
+ "角": "Horns",
+ "角色": "Character",
+ "角色/作品衍生": "Character/Franchise derivative",
+ "角色衍生": "Character derivative",
+ "触发词": "Trigger words",
+ "设置": "Settings",
+ "设置 / Settings": "Settings / Settings",
+ "设置失败": "Failed to save settings",
+ "设置当前图为封面": "Set current image as cover",
+ "该收藏夹还没有图片，从图库拖进来吧": "This collection has no images yet. Drag some in from the gallery.",
+ "该画师串成员暂无本地图片": "This artist chain member has no local images yet",
+ "该画师这批作品": "This artist's works in this batch",
+ "语言 / Language": "Language / Language",
+ "请先在上方选择一个 LoRA": "Please select a LoRA above first",
+ "请先进入一个目录": "Please enter a directory first",
+ "请手动打开：": "Please open manually:",
+ "请选择 tag 或条件开始搜索": "Select a tag or condition to start searching",
+ "读取中…": "Loading…",
+ "调度器": "Scheduler",
+ "负向提示词…": "Negative prompt…",
+ "越权访问": "Unauthorized access",
+ "跳至": "Jump to",
+ "跳过": "Skip",
+ "身份": "Identity",
+ "身体": "Body",
+ "身材": "Physique",
+ "输入 tag 补全…": "Type a tag to autocomplete…",
+ "输入 tag，逗号分隔多个，回车搜索…": "Enter tags, comma-separated, press Enter to search…",
+ "运动服": "Sportswear",
+ "返回图库": "Back to gallery",
+ "还在跑": "Still running",
+ "还没有收藏的画师串": "No saved artist chains yet",
+ "还没选图：在图片空白处按住拖一个框框选，或按住 Ctrl 点图多选": "No images selected: drag a box on an empty area of the image, or hold Ctrl and click images to multi-select",
+ "这个 LoRA 没有资料（缺 weilin-info.json）": "No info for this LoRA (missing weilin-info.json)",
+ "进度": "Progress",
+ "选择 ComfyUI 文件夹（含 output 的那一层）": "Select the ComfyUI folder (the one containing output)",
+ "选择左侧收藏夹查看图片": "Select a favorite on the left to view images",
+ "选择此目录": "Select this folder",
+ "选择盘符": "Select drive",
+ "选择盘符（双击可直接选中）": "Select drive (double-click to select)",
+ "选择目录": "Select folder",
+ "通用": "General",
+ "配饰": "Accessories",
+ "采样器": "Sampler",
+ "重启失败：": "Restart failed:",
+ "重启并更新": "Restart and update",
+ "重命名大类「": "Rename category \"",
+ "重命名失败": "Rename failed",
+ "重命名类「": "Rename class \"",
+ "重建视频索引": "Rebuild video index",
+ "重置": "Reset",
+ "重置封面为最新": "Reset cover to latest",
+ "重试": "Retry",
+ "重进页面": "Re-enter page",
+ "镜头": "Shot",
+ "镜头角度": "Camera angle",
+ "长上杉": "Long top",
+ "长衫": "Long shirt",
+ "随机": "Random",
+ "随机权重": "Random weight",
+ "面具": "Mask",
+ "面部": "Face",
+ "靴子": "Boots",
+ "鞋子": "Shoes",
+ "鞋底": "Soles",
+ "音频模块不可用": "Audio module unavailable",
+ "页": "Page",
+ "页码": "Page number",
+ "领口": "Neckline",
+ "领子": "Collar",
+ "题材": "Subject",
+ "题材 / 版权关键词…": "Subject / copyright keywords…",
+ "题材/版权关键词…": "Subject/copyright keywords…",
+ "颜色": "Color",
+ "额外要求（可选）…": "Extra requirements (optional)…",
+ "风格": "Style",
+ "风格定性": "Style character",
+ "风格效果": "Style effect",
+ "食物": "Food",
+ "餐具": "Tableware",
+ "首次使用": "First use",
+ "首次加载…": "Loading for the first time…",
+ "首饰": "Jewelry",
+ "高 ≥": "Height ≥",
+ "高级": "Advanced",
+ "高级搜索 / Advanced Search": "Advanced Search",
+ "魔法1.0": "Magic 1.0",
+ "魔法1.5": "Magic 1.5",
+ "魔法系": "Magic series",
+ "默认收藏": "Default favorites",
+ "默认收藏」": "Default favorites\"",
+ "默认权重": "Default weight",
+ "默认权重已更新：": "Default weight updated:",
+ "鼻子": "Nose",
+ "齐胸破裙": "Chest-high split skirt",
+ "齐胸褶裙": "Chest-high pleated skirt",
+ "（上一版 v": "(Previous version v",
+ "（不影响 ComfyUI 图库）": "(Does not affect the ComfyUI gallery)",
+ "（无）": "(None)",
+ "（点击重新检查）": "(Click to recheck)",
+ "（点击重试）": "(Click to retry)",
+ "（顶层 / 无分类）": "(Top level / Uncategorized)",
+ "（首次发到新电脑只需选这一次）": "(Only select this once when first using a new computer)",
+ "＋ 新建": "+ New",
+ "＋ 新建大类": "+ New category",
+ "＋ 新建子类": "+ New subcategory",
+ "＋ 新建收藏夹": "+ New folder",
+ "＋ 添加 tag": "+ Add tag",
+ "，已是最新（点击重新检查）": ", up to date (click to recheck)",
+ "🆕 发现新版本": "🆕 New version available",
+ "🎨 画师权重栏": "🎨 Artist weight bar",
+ "🎲 随机": "🎲 Random",
+ "🏷 常用 tag": "🏷 Common tags",
+ "📂 所在位置": "📂 Location",
+ "📄 PNG 信息": "📄 PNG Info",
+ "📊 索引构建中：": "📊 Building index:",
+ "📊 重建": "📊 Rebuild",
+ "🔍 高级搜索": "🔍 Advanced Search",
+ "🖼 作品库": "🖼 Gallery",
+ "🖼 复制图片": "🖼 Copy Image",
+ "🧩 其他功能": "🧩 Other Features",
+  "自定义": "Custom",
+  "满足条件的更多内容就是": "More matches:",
+  "长度": "Length",
+  "部件": "Part",
+  "扎法": "Tied style",
+  "形状": "Shape",
+  "不开心": "Unhappy",
+  "笑脸": "Smile",
+  "母女": "mother & daughter",
+  "母子": "mother & son",
+  "人设": "Persona",
+  "我的人设": "My persona",
+  "测试类": "Test class",
+  "测试节点": "Test node",
+  "测试归属": "Test tag",
+  "标题": "Title",
+  "留空 = 恢复原名": "empty = restore original name",
+  "重命名": "Rename",
+  "总是显示": "Always visible",
+  "清除": "Clear",
+  "确认": "OK",
+  "好": "OK",
+  "是": "Yes",
+  "否": "No",
+};
+
+function xl(s){
+  if(LANG !== "en" || !s) return s;
+  if(I18N_MSG[s] !== undefined) return I18N_MSG[s];
+  // 前缀匹配（"已新建：xxx"）
+  for(const k in I18N_MSG){
+    if(s.indexOf(k) === 0) return I18N_MSG[k] + s.slice(k.length);
+  }
+  return s;
+}
+
+/** 大类名 EN 映射（未收录 → 原样） */
+const CAT_EN = {
+  "★ 收藏": "★ Favorites", "通用": "General", "画师": "Artists", "作品": "Copyrights",
+  "角色": "Characters", "元数据": "Meta", "人物": "Person", "服饰": "Clothing",
+  "表情动作": "Expressions", "画面": "Composition", "环境": "Environment", "场景": "Scenes",
+  "物品": "Objects", "镜头": "Camera", "汉服": "Hanfu", "魔法系": "Magic",
+  "反向提示词": "Negative", "NSFW": "NSFW",
+};
+/** 组/子组 名 EN 映射（通用下面那些；未收录原样） */
+const GROUP_EN = {
+  "其他": "Other", "服装": "Clothing", "角色/作品衍生": "Character/Work", "角色衍生": "Character",
+  "物品": "Objects", "配饰": "Accessories", "身体": "Body", "梗图": "Memes", "动作": "Actions",
+  "场景": "Scenes", "头发": "Hair", "腿": "Legs", "其他画师": "Other artists",
+  "综合向插画师": "General illustrators", "R18情色向画师": "R18 artists", "同人角色专精": "Fan-char specialists",
+  "原创角色设计师": "OC designers", "日常/治愈系": "Slice-of-life", "单色线稿派": "Monochrome",
+  "兽耳/亚人专精": "Kemono", "百合专精": "Yuri", "传统手绘媒介": "Traditional media",
+  "奇幻/魔法题材": "Fantasy", "漫画/剧情向": "Manga", "未分类": "Uncategorized",
+  "游戏": "Games", "动漫": "Anime", "漫画": "Manga", "真人": "Real people",
+  "其他": "Other",
+  "上杉": "Upper garment",
+  "宋抹": "Song-style bandeau",
+  "上衣": "Top",
+  "开心": "Happy",
+  "与袜子互动": "With socks",
+  "与裙子互动": "With skirt",
+  "与裤子互动": "With pants",
+  "主角动作": "Main action",
+  "乐器": "Instrument",
+  "二次元角色": "Anime character",
+  "云": "Clouds",
+  "人": "People",
+  "休闲装": "Casual wear",
+  "像素/复古画师": "Pixel / Retro artists",
+  "光照": "Lighting",
+  "光环": "Halo",
+  "其他动作": "Other actions",
+  "其他构图": "Other composition",
+  "其他表情": "Other expressions",
+  "其它物品": "Other objects",
+  "写实": "Realistic",
+  "制服": "Uniform",
+  "动作表情": "Actions",
+  "动物": "Animals",
+  "发饰": "Hair ornaments",
+  "哭": "Crying",
+  "嘴": "Mouth",
+  "嘴巴": "Mouth",
+  "围巾": "Scarf",
+  "地板": "Floor",
+  "场景/背景插画师": "Scene / Background artists",
+  "场景环境": "Scenes & Environment",
+  "城市": "City",
+  "基础动作": "Basic actions",
+  "外套": "Coat",
+  "大自然": "Nature",
+  "天气": "Weather",
+  "天空": "Sky",
+  "头": "Head",
+  "头饰": "Headwear",
+  "季节": "Season",
+  "学习用品": "School supplies",
+  "室内": "Indoor",
+  "室外": "Outdoor",
+  "家具": "Furniture",
+  "对象": "Subject",
+  "小装饰": "Small ornaments",
+  "尾巴": "Tail",
+  "帽子": "Hat",
+  "年龄": "Age",
+  "床上用品": "Bedding",
+  "手": "Hand",
+  "手套": "Gloves",
+  "手臂": "Arms",
+  "手部动作": "Hand actions",
+  "手部动作(抓着某物)": "Hand holding/gripping",
+  "手部动作(拿着某物)": "Hand holding",
+  "手部动作(放在某地)": "Hand resting",
+  "披帛": "Pibo (shawl)",
+  "指甲": "Nails",
+  "效果": "Effects",
+  "数码设备": "Digital devices",
+  "文字": "Text",
+  "文字标记": "Text & Marks",
+  "时间": "Time",
+  "服饰": "Clothing",
+  "机甲/军事题材": "Mecha / Military",
+  "材质": "Material",
+  "植物": "Plants",
+  "正装": "Formal wear",
+  "武器": "Weapons",
+  "氛围": "Atmosphere",
+  "水": "Water",
+  "水印": "Watermark",
+  "汗": "Sweat",
+  "泳装": "Swimsuit",
+  "浴室": "Bathroom",
+  "牙齿": "Teeth",
+  "特写镜头": "Close-up shot",
+  "生气": "Angry",
+  "画笔": "Brush",
+  "画质": "Quality",
+  "画面": "Composition",
+  "百褶裙": "Pleated skirt",
+  "皮肤": "Skin",
+  "盔甲": "Armor",
+  "眉毛": "Eyebrows",
+  "眼泪": "Tears",
+  "眼睛": "Eyes",
+  "眼镜": "Glasses",
+  "瞳孔": "Pupils",
+  "短衫": "Short jacket",
+  "穿戴": "Wearables",
+  "笑": "Smiling",
+  "系带": "Straps",
+  "素描": "Sketch",
+  "翅膀": "Wings",
+  "耳朵": "Ears",
+  "耳饰": "Earrings",
+  "肩部": "Shoulders",
+  "背景": "Background",
+  "胸部": "Chest",
+  "脚": "Feet",
+  "脸": "Face",
+  "脸型": "Face shape",
+  "腰部": "Waist",
+  "腹部": "Abdomen",
+  "腿部动作": "Leg actions",
+  "臀部": "Butt / Hip",
+  "舌头": "Tongue",
+  "艺术家风格": "Artist styles",
+  "艺术派系": "Art movements",
+  "艺术类型": "Art types",
+  "艺术风格": "Art styles",
+  "花纹": "Patterns",
+  "蔑视": "Contempt",
+  "表情": "Expressions",
+  "袜子": "Socks",
+  "装饰": "Decoration",
+  "裙子": "Skirt",
+  "裤子": "Pants",
+  "角": "Horns",
+  "身份": "Identity",
+  "身材": "Build",
+  "运动服": "Sportswear",
+  "镜头": "Camera",
+  "镜头角度": "Camera angle",
+  "长上杉": "Long top",
+  "长衫": "Long robe",
+  "面具": "Mask",
+  "面部": "Face",
+  "靴子": "Boots",
+  "鞋子": "Shoes",
+  "鞋底": "Soles",
+  "领口": "Neckline",
+  "领子": "Collar",
+  "颜色": "Color",
+  "风格": "Style",
+  "风格效果": "Style & Effects",
+  "食物": "Food",
+  "餐具": "Tableware",
+  "首饰": "Jewelry",
+  "魔法1.0": "Magic 1.0",
+  "魔法1.5": "Magic 1.5",
+  "鼻子": "Nose",
+  "齐胸破裙": "Chest-high skirt",
+  "齐胸褶裙": "Chest-high pleated skirt",
+  "唐风:": "Tang style",
+  "宋风:": "Song style",
+  "明风:": "Ming style",
+  "3D/拟真渲染": "3D / Realistic render",
+  "BL/腐向专精": "BL / Yaoi",
+  "R18词": "R18 tags",
+};
+function xlCat(n){ return (LANG === "en") ? (CAT_EN[n] || n) : n; }
+function xlGroup(n){ return (LANG === "en") ? (GROUP_EN[n] || n) : n; }
+
+
+/** EN 模式下 tag 只显示英文名（zh 保留在数据里但不显示） */
+function pvTagMain(t){ return (LANG === "en") ? (t && t.name || "") : ((t && (t.zh || t.name)) || ""); }
+function pvTagSub(t){ return (LANG === "en") ? "" : ((t && t.zh) ? (t.name || "") : ""); }
+function pvGnameTag(g){ return (LANG === "en") ? ((g && g.name) || "") : ((g && g.zh) ? g.zh : (g && g.name) || ""); }
+
+/** EN 模式：把页面里纯中文文本替换成英文（中文时恢复原文） */
+function autoEnText(root){
+  root = root || document.body;
+  if(!root) return;
+  // 文本节点
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+  const nodes = [];
+  let n;
+  while((n = w.nextNode())) nodes.push(n);
+  nodes.forEach(n=>{
+    const pe = n.parentElement;
+    if(!pe) return;
+    if(pe.closest && (pe.closest("script,style,textarea,[data-no-translate]"))) return;
+    if(LANG === "en"){
+      if(n.__cn === undefined) n.__cn = n.nodeValue;
+      const key = (n.__cn || "").trim();
+      if(key && TEXT_EN[key]) n.nodeValue = n.nodeValue.replace(key, TEXT_EN[key]);
+    } else if(n.__cn !== undefined) {
+      n.nodeValue = n.__cn;
+    }
+  });
+  // placeholder / title / aria-label
+  root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(el=>{
+    ["placeholder","title","aria-label"].forEach(a=>{
+      const v = el.getAttribute(a);
+      if(!v) return;
+      const sk = "__cn_" + a.replace("-", "_");
+      if(LANG === "en"){
+        if(el[sk] === undefined) el[sk] = v;
+        const k = el[sk].trim();
+        if(k && TEXT_EN[k]) el.setAttribute(a, el[sk].replace(k, TEXT_EN[k]));
+      } else if(el[sk] !== undefined) {
+        el.setAttribute(a, el[sk]);
+      }
+    });
+  });
+}
+
 function applyLang(){
   document.querySelectorAll("[data-i18n]").forEach(el=>{
     const k = el.dataset.i18n;
@@ -1476,6 +3195,7 @@ function applyLang(){
   if(typeof awmTagLabels === "function") awmTagLabels();
   // 语言切换可能改变导航栏高度 → 重算右侧画师串栏的顶部位置
   if(typeof syncSideTop === "function") syncSideTop();
+  autoEnText();
 }
 function switchLang(){
   LANG = LANG === "zh" ? "en" : "zh";
@@ -1522,6 +3242,26 @@ async function api(path, opts){
   return r.json();
 }
 function imgUrl(src, file){ return `${API}/api/image?source=${src}&file=${encodeURIComponent(file)}`; }
+/**
+ * 缩略图地址：显示用的一律走这个，别再拉原图。
+ * 一张 832×1216 的 PNG 解码后约 4 MB，一页 60 张就是 240 MB；
+ * 缩略图（JPEG + 磁盘缓存）按显示宽度给，内存能差一两个数量级。
+ */
+function thumbUrl(src, file, cssPx, square){
+  // 极速模式：不吃 DPR、上限 256 —— 位图面积能少一半以上
+  const turbo = (typeof TURBO !== "undefined") && TURBO.on;
+  const dpr = turbo ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  let sz = Math.round((cssPx || 384) * dpr);
+  sz = Math.max(96, Math.min(turbo ? 256 : 1024, sz));
+  // square=1：格子是正方形，让服务端按 cover 裁好 —— 不然竖图短边只有 sz 的 0.7x，糊
+  const q = square ? "&square=1" : "";
+  return `${API}/api/thumb?source=${src}&file=${encodeURIComponent(file)}&size=${sz}${q}`;
+}
+/** 当前网格密度对应的单元显示宽度（略大于 CSS 的 minmax，允许拉伸） */
+function gridTilePx(){
+  const d = (document.getElementById("densitySel") || {}).value || "md";
+  return d === "sm" ? 140 : (d === "lg" ? 300 : 210);
+}
 // 暂停全部/指定区域内视频（关闭弹窗、切换图片时调用，避免关掉界面声音还在放）
 function pauseVideos(root){
   (root || document).querySelectorAll("video").forEach(v=>{
@@ -1556,6 +3296,10 @@ function showView(which){
   $("artistArea").hidden = !isArtistArea;
   $("artistView").hidden = which !== "artist";
   $("artlibView").hidden = which !== "artlib";
+  const pv = $("promptView");
+  if(pv) pv.hidden = which !== "prompt";
+  if(which === "prompt"){ if(typeof pvEnsure === "function") pvEnsure(); }
+  else if(typeof pvRelease === "function") pvRelease();
   // 共享画师串侧栏：只在 画师 / 画师库 视图显示
   const side = document.querySelector(".artist-side");
   if(side) side.hidden = !isArtistArea;
@@ -1571,16 +3315,50 @@ function showView(which){
   }
   if(isArtistArea) resetSideTop();
   // 离开画师库即释放后端缓存（4.8 万行 artists + 分类/定性数据），避免长期占内存
-  if(which !== "artlib") artlibReleaseBackend();
+  if(which !== "artlib") { artlibReleaseBackend(); artlibReleaseFront(); }
+  // 离开画师视图同样释放前端数据
+  if(which !== "artist") artistReleaseFront();
 }
 // 画师库内存占用控制：离开标签页主动释放；每次请求带 gc=空闲秒数（后台兜底自动回收）
 let AL_LIVE = false;
 function artlibReleaseBackend(){
   if(!AL_LIVE) return;
   AL_LIVE = false;
-  try{ api("/api/artlib/release", {method:"POST"}).catch(()=>{}); }catch(e){}
+  try{ api("/api/artlib/release").catch(()=>{}); }catch(e){}
 }
 function artlibGcParam(){ return AL_LIVE ? "&gc=600" : ""; }
+/** 离开画师库：清掉前端数据 + DOM。
+ *  图片解码占的内存大头在 #alGrid 的 60 个 <img> 里；
+ *  后端缓存由 artlibReleaseBackend 释放；下次进来 artlibEnsure 会重新拉。 */
+function artlibReleaseFront(){
+  try{
+    const grid = $("alGrid");
+    if(grid) grid.innerHTML = "";
+    if(typeof AL !== "undefined"){
+      AL.items = []; AL.total = 0; AL.page = 1;
+      AL.inited = false; AL.loading = false; AL.facets = null; AL.facetsTotal = 0;
+    }
+    if(typeof AL_PREVIEWS !== "undefined") AL_PREVIEWS = {};
+    if(typeof AL_COVER_LIST !== "undefined") AL_COVER_LIST = {};
+    if(typeof AL_COVER_IDX !== "undefined") AL_COVER_IDX = {};
+  }catch(e){}
+}
+
+/** 离开画师视图：清掉侧栏与主列表 */
+function artistReleaseFront(){
+  try{
+    const grid = $("artistGrid");
+    if(grid) grid.innerHTML = "";
+    if(typeof AW_LIST !== "undefined" && Array.isArray(AW_LIST)) AW_LIST.length = 0;
+    const list = $("awList");
+    if(list) list.innerHTML = "";
+    if(typeof ART_COVER_IDX !== "undefined") ART_COVER_IDX = {};
+    if(typeof ART_COVER_LIST !== "undefined") ART_COVER_LIST = {};
+    const wm = $("awmGrid");
+    if(wm) wm.innerHTML = "";
+  }catch(e){}
+}
+
 window.addEventListener("pagehide", artlibReleaseBackend);
 // 右侧画师串栏（弹性定位）：
 //  · 顶部所有栏（顶栏 + 索引进度条）可见时 → 栏下方让位，不遮挡
@@ -1646,7 +3424,7 @@ window.addEventListener("resize", ()=>{ _sideCurTop = null; syncSideTop(); });
   }
 }
 document.querySelectorAll(".srctab").forEach(b=>{
-  b.onclick = ()=>{
+  b.onclick = async ()=>{
     document.querySelectorAll(".srctab").forEach(x=>x.classList.remove("on"));
     b.classList.add("on");
     if(b.dataset.src === "fav"){
@@ -1661,7 +3439,12 @@ document.querySelectorAll(".srctab").forEach(b=>{
     }
     if(b.dataset.src === "artlib"){
       showView("artlib");
+      // showView 里已把 AL 清空 → artlibEnsure 判断 items 为空会自动重拉
       artlibEnsure();   // 懒加载：首次点开才请求
+      return;
+    }
+    if(b.dataset.src === "prompt"){
+      showView("prompt");     // 内部会 pvEnsure()
       return;
     }
     showView("main");
@@ -1670,6 +3453,27 @@ document.querySelectorAll(".srctab").forEach(b=>{
     SRC = b.dataset.src;
     $("modelSel").value = ""; $("samplerSel").value = "";
     $("btnFav").classList.remove("active");
+    // 极速模式：切到哪个源才去扫哪个源（webui/video 都不在启动时扫）
+    if(turboOn() && (SRC === "webui" || SRC === "video")){
+      try{
+        const st = await api("/api/status");
+        if(!(st[SRC] && st[SRC].ready)){
+          setIndexBar("lazy:" + SRC, 0, 0, LANG === "zh" ? "首次加载…" : "loading…");
+          await fetch(`${API}/api/scan?source=${SRC}&refresh=1`);
+          const iv = setInterval(async ()=>{
+            try{
+              const s2 = await api("/api/status");
+              const c2 = s2[SRC] || {};
+              if(c2.busy && c2.total > 0){ setIndexBar("lazy:" + SRC, c2.scanned, c2.total); return; }
+              clearInterval(iv);
+              clearIndexBar("lazy:" + SRC, 400);
+              refreshSource();
+            }catch(e2){ clearInterval(iv); clearIndexBar("lazy:" + SRC, 400); }
+          }, 1200);
+        }
+      }catch(e){}
+    }
+    await turboEnsure("models");
     refreshSource();
   };
 });
@@ -1773,7 +3577,11 @@ async function load(reset){
     if(seq !== LOAD_SEQ) return;                  // 已被更新的请求取代，丢弃这次响应
     TOTAL = r.total; TOTAL_PAGES = Math.max(1, Math.ceil(r.total / PAGE_SIZE));
     $("count").textContent = (t("countTotal") ? t("countTotal") + " " : "") + TOTAL + (t("countOf") ? " " + t("countOf") : "");
-    const grid = $("grid"); grid.innerHTML = ""; grid.classList.remove("refreshing");
+    const grid = $("grid");
+    // 切页前把旧图的 src 清掉：让浏览器立刻释放解码后的位图，
+    // 而不是等缓存压力大了才回收（翻几十页时差别很明显）。
+    grid.querySelectorAll("img").forEach(im => { try{ im.removeAttribute("src"); }catch(e){} });
+    grid.innerHTML = ""; grid.classList.remove("refreshing");
     if(!r.total) grid.innerHTML = '<div class="empty">' + (r.ready ? t("noImage") : t("building")) + '</div>';
     CUR_ITEMS = r.items;
     const ctx = mainLbCtx(qp, r.items, PAGE);
@@ -1797,7 +3605,7 @@ function mkItem(it, src, items, ctx){
   const isVideo = it.type === "video" || /\.(mp4|webm|mov|mkv|avi|gif)$/i.test(it.file || "");
   const media = isVideo ? document.createElement("video") : document.createElement("img");
   media.className = "thumb" + (isVideo ? " is-video" : "");
-  media.src = imgUrl(src, it.file);
+  media.src = thumbUrl(src, it.file, gridTilePx(), true);   // 正方形格子 → square=1 才够清
   media.loading = "lazy";
   // 解码放到后台，避免图片一到位就卡主线程（滚动时尤其明显）
   try{ media.decoding = "async"; }catch(e){}
@@ -1819,7 +3627,7 @@ function mkItem(it, src, items, ctx){
   if(arts.length){
     const ar = document.createElement("div");
     ar.className = "artists-row";
-    ar.textContent = "🎨 " + arts.join(" · ");
+    ar.textContent = "🎨 " + arts.map(afBase).join(" · ");
     ar.title = arts.join(" · ");
     meta.appendChild(ar);
   }
@@ -2523,7 +4331,7 @@ async function loadFolders(){
       d.onclick = ()=>{ FAV_FOLDER = name; loadFolders(); loadFavGrid(true); };
       d.querySelector(".fdel").onclick = async e=>{
         e.stopPropagation();
-        if(!confirm(t("favDelConfirm") + name + "」？")) return;
+        if(!await pvConfirm(t("favDelConfirm") + name + "」？")) return;
         await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"delete", name})});
         if(FAV_FOLDER === name) FAV_FOLDER = "默认收藏";
         loadFolders(); loadFavGrid(true);
@@ -2698,7 +4506,7 @@ let toastTimer = null;
 let TOAST_OPEN_PATH = null;
 function showToast(msg, openPath){
   const t = $("toast");
-  t.textContent = msg;
+  t.textContent = xl(msg);
   t.classList.add("show");
   TOAST_OPEN_PATH = openPath || null;
   t.style.cursor = openPath ? "pointer" : "default";
@@ -2713,6 +4521,149 @@ $("toast").onclick = async ()=>{
   }
 };
 // ---------- 灯箱 ----------
+/** 毫秒 → 人看的时间：14.5s / 1m 12s */
+function fmtGenMs(ms){
+  try{
+    const sec = Number(ms) / 1000;
+    if(!isFinite(sec) || sec <= 0) return "";
+    if(sec < 60) return sec.toFixed(1).replace(/\.0$/, "") + "s";
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return s ? `${m}m ${s}s` : `${m}m`;
+  }catch(e){ return ""; }
+}
+// ---------- LoRA 资料 ----------
+// 单个 LoRA 的完整资料（预览图/触发词/示例词），按名缓存，hover 才拉
+const LORA_INFO_CACHE = new Map();
+// 预览图统一走本地代理：Civitai 外链、WeiLin 插件本地接口都能取，
+// 前端只连本机，不受墙 / 防盗链影响
+function loraPreviewUrl(u){
+  if(!u) return "";
+  return `${API}/api/lora/preview?u=${encodeURIComponent(u)}`;
+}
+function loraChipHtml(name){
+  return `<span class="lchip" data-lora="${esc(name)}"><span class="d"></span>${esc(name)}</span>`;
+}
+/** 耗时 + LoRA 同一行：耗时一小格，LoRA 填满右边 */
+function renderLbLoras(it){
+  const wrap = $("mTimeLora");
+  const box = $("mloras");
+  const tb = $("mtimeBox");
+  if(!wrap || !box) return;
+  const list = (it && Array.isArray(it.loras)) ? it.loras.filter(Boolean) : [];
+  const ms = it && it.gen_ms;
+  // 耗时
+  if(tb){
+    if(ms){ tb.hidden = false; $("mtimeVal").textContent = fmtGenMs(ms); }
+    else { tb.hidden = true; }
+  }
+  // LoRA
+  if(!list.length){
+    box.hidden = true; box.innerHTML = "";
+  } else {
+    box.hidden = false;
+    box.innerHTML = list.map(loraChipHtml).join("");
+  }
+  // 两个都没有就整行隐藏
+  wrap.hidden = (!ms && !list.length);
+}
+/** 拉一个 LoRA 的资料（带缓存） */
+async function loraInfo(name){
+  // 极速模式不缓存，hover 完就丢
+  if(!turboOn() && LORA_INFO_CACHE.has(name)) return LORA_INFO_CACHE.get(name);
+  let info = null;
+  try{
+    const r = await api(`/api/lora/info?name=${encodeURIComponent(name)}`);
+    info = (r && r.items && r.items[0]) || null;
+  }catch(e){ info = null; }
+  LORA_INFO_CACHE.set(name, info);
+  return info;
+}
+/** 画资料卡内容 */
+function loraCardHtml(name, info){
+  if(!info){
+    return `<div class="lc-name">${esc(name)}</div>
+            <div class="lc-err">${esc(t("loraNoInfo"))}</div>`;
+  }
+  const ks = [];
+  if(info.rank)  ks.push(`rank ${info.rank}`);
+  if(info.alpha) ks.push(`alpha ${info.alpha}`);
+  if(info.nWords) ks.push(`${info.nWords} ${t("loraWords")}`);
+  if(info.nImages) ks.push(`${info.nImages} 图`);
+  let h = `<div class="lc-name">${esc(info.name || name)}</div>`;
+  if(ks.length) h += `<div class="lc-meta">${esc(ks.join(" · "))}</div>`;
+  const pv = (info.images && info.images[0]) ? info.images[0] : null;
+  if(pv){
+    h += `<img class="lc-pv" src="${esc(loraPreviewUrl(pv.url))}" alt="" loading="lazy"
+            onerror="this.style.display='none'">`;
+  }
+  if(info.trainedWords && info.trainedWords.length){
+    h += `<div class="lc-sec">${esc(t("loraWords"))}</div><div class="lc-words">`
+       + info.trainedWords.slice(0, 12).map(w => `<span class="lc-w">${esc(w)}</span>`).join("")
+       + `</div>`;
+  }
+  if(pv && pv.positive){
+    h += `<div class="lc-sec">${esc(t("loraSample"))}</div>`
+       + `<div class="lc-pos">${esc(pv.positive.slice(0, 600))}</div>`;
+  }
+  return h;
+}
+/** 悬停定位：贴着鼠标，别出屏 */
+function placeLoraCard(ev){
+  const c = $("loraCard");
+  if(!c || c.hidden) return;
+  const pad = 12, w = 300;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let x = ev.clientX + 16;
+  let y = ev.clientY + 14;
+  // 优先放右边；右边放不下就贴到信息栏右侧外的空白处，别盖住提示词
+  if(x + w + pad > vw) x = Math.max(pad, Math.min(vw - w - pad, ev.clientX - w - 16));
+  const h = Math.min(c.offsetHeight || 240, vh - pad * 2);
+  if(y + h + pad > vh) y = Math.max(pad, vh - h - pad);
+  c.style.left = x + "px";
+  c.style.top = y + "px";
+}
+function bindLoraHover(){
+  const row = $("mloras");
+  const card = $("loraCard");
+  if(!row || !card || row.dataset.bound) return;
+  row.dataset.bound = "1";
+  row.addEventListener("mouseover", async (e)=>{
+    const chip = e.target.closest(".lchip");
+    if(!chip) return;
+    const name = chip.dataset.lora || "";
+    card.hidden = false;
+    card.innerHTML = `<div class="lc-name">${esc(name)}</div>
+                      <div class="lc-err">${esc(t("loraLoading"))}</div>`;
+    placeLoraCard(e);
+    const info = await loraInfo(name);
+    card.innerHTML = loraCardHtml(name, info);
+    placeLoraCard(e);
+  });
+  row.addEventListener("mousemove", placeLoraCard);
+  row.addEventListener("mouseleave", ()=>{ card.hidden = true; });
+  // 滚动 / 关闭时收起来，别留个浮层在屏幕上
+  const info = document.querySelector(".modal .info");
+  if(info) info.addEventListener("scroll", ()=>{ card.hidden = true; }, {passive:true});
+}
+
+// ---------- 极速模式 ----------
+// 目标：内存占用最低。代价是幻灯片不预取、网格不预载，流畅度会下降（用户明确接受了）。
+const TURBO = { on: false };
+function applyTurbo(on){
+  TURBO.on = !!on;
+  try{ document.documentElement.dataset.turbo = TURBO.on ? "1" : "0"; }catch(e){}
+  try{ document.body.classList.toggle("turbo", TURBO.on); }catch(e){}
+  try{ localStorage.setItem("gallery4comfyui-turbo", TURBO.on ? "1" : "0"); }catch(e){}
+}
+function turboOn(){ return TURBO.on; }
+// 启动就先行生效：不等 /api/settings 回来，避免一上来先预取一堆图
+(function(){
+  let v = false;
+  try{ v = localStorage.getItem("gallery4comfyui-turbo") === "1"; }catch(e){}
+  applyTurbo(v);
+})();
+
 function paramBadges(it){
   const p = it.params || {};
   const defs = [
@@ -2721,6 +4672,8 @@ function paramBadges(it){
     [t("lblScheduler"), p.scheduler],
     [t("lblSize"), p.width && p.height ? `${p.width}×${p.height}` : ""],
     [t("lblModel"), it.model], [t("lblSize2"), it.size ? `${(it.size/1024).toFixed(0)} KB` : ""],
+    // 注意：耗时**不在这里**。它和 LoRA 合成一行（见 renderLbTimeLora），
+    // 否则耗时单独占一格、右边空一大块。
   ];
   return defs.filter(d=>d[1] !== "" && d[1] !== undefined && d[1] !== null)
              .map(d=>`<div class="pbadge"><div class="pl">${esc(d[0])}</div><div class="pv" title="${esc(d[1])}">${esc(d[1])}</div></div>`)
@@ -2811,6 +4764,10 @@ function lbSyncGrid(g){
 async function lbClose(){
   pauseVideos();
   $("modal").classList.remove("show");
+  // 关灯箱立刻放掉大图位图：原图解码后好几 MB，浏览几百张后不主动放会一直堆着
+  try{ const lc = $("loraCard"); if(lc) lc.hidden = true; }catch(e){}
+  try{ const mi = $("mimg"); if(mi && mi.tagName === "IMG") mi.removeAttribute("src"); }catch(e){}
+  try{ const mv = $("mimg"); if(mv && mv.tagName === "VIDEO"){ mv.pause(); mv.removeAttribute("src"); mv.load(); } }catch(e){}
   const ctx = LB_CTX;
   if(!ctx || !ctx.grid) return;
   const page = Math.floor(LB_GIDX / LB_PSIZE) + 1;
@@ -2865,7 +4822,7 @@ async function renderLbArtists(it){
     btn.title = LANG === "zh" ? "收藏画师" : "Favorite artist";
     const nm = document.createElement("span");
     nm.className = "lb-art-name";
-    nm.textContent = name;
+    nm.textContent = afBase(name);
     nm.title = name;
     chip.appendChild(btn); chip.appendChild(nm);
     btn.onclick = async (e)=>{
@@ -2936,6 +4893,8 @@ function openLightbox(idx){
   $("mimgCount").textContent = `${(LB_GIDX + 1).toLocaleString()} / ${Math.max(1, LB_TOTAL).toLocaleString()}`;
   renderLbArtists(it);   // 灯箱内显示画师（多个全列出）+ 可直接收藏
   $("mparams").innerHTML = paramBadges(it);
+  renderLbLoras(it);
+  bindLoraHover();
   $("mpos").textContent = it.positive || "";
   $("mraw").classList.remove("show");
   // 收藏夹选择：标记已包含的收藏夹 + 点击切换（加入/移出）带反馈
@@ -3048,14 +5007,134 @@ $("mOpen").onclick = ()=>{ const it = LB_ITEMS[LB_IDX]; if(it) window.open(imgUr
 $("mOpenFolder").onclick = async ()=>{ const it = LB_ITEMS[LB_IDX]; if(!it) return; const r = await api(`/api/image/open-folder?source=${lbSrcOf(it)}&file=${encodeURIComponent(it.file)}`); if(!r.ok) showToast(r.error || t("openFolderFail")); };
 
 // ---------- 设置 & 目录选择 ----------
+async function llmRefresh(){
+  try{
+    const r = await api("/api/llm/config");
+    PV.llmCfg = r || {};
+    const el = $("llmState");
+    if(el) el.textContent = r.configured ? ("已配置 " + (r.key_masked || "")) : "未配置";
+    PV.llmConfigured = !!r.configured;
+    const mode = r.mode || "click";
+    if($("llmModeClick")) $("llmModeClick").checked = (mode === "click");
+    if($("llmModeAuto")) $("llmModeAuto").checked = (mode === "auto");
+    PV.llmMode = mode;
+  }catch(e){}
+}
+
+// ---------------- API 配置弹窗（多供应商 / 中转站） ----------------
+const LLM_PROVIDER_DEFAULT = {
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com",
+  gemini: "https://generativelanguage.googleapis.com",
+  deepseek: "https://api.deepseek.com/v1",
+  qwen: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  zhipu: "https://open.bigmodel.cn/api/paas/v4",
+  moonshot: "https://api.moonshot.cn/v1",
+  openrouter: "https://openrouter.ai/api/v1",
+  custom: ""
+};
+const LLM_PROVIDER_MODELS = {
+  openai: ["gpt-5", "gpt-5-mini", "gpt-5.2", "gpt-4.1", "gpt-4o", "o4-mini"],
+  anthropic: ["claude-sonnet-5", "claude-opus-4-7", "claude-haiku-4-5", "claude-3-7-sonnet-latest"],
+  gemini: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
+  deepseek: ["deepseek-chat", "deepseek-reasoner", "deepseek-v4.1-flash"],
+  qwen: ["qwen-plus", "qwen-max", "qwen-turbo", "qwen3-32b"],
+  zhipu: ["glm-4.7", "glm-5", "glm-4.6", "glm-4.5-flash"],
+  moonshot: ["kimi-k3", "kimi-k2-turbo-preview", "moonshot-v1-8k", "moonshot-v1-32k"],
+  openrouter: ["openai/gpt-5", "anthropic/claude-sonnet-5", "google/gemini-2.5-flash", "deepseek/deepseek-chat"],
+  custom: ["deepseek-v4.1-flash", "gpt-5", "claude-sonnet-5", "gemini-2.5-flash", "qwen-plus"]
+};
+
+function llmOpenCfg(){
+  const c = PV.llmCfg || {};
+  const prov = c.provider || "custom";
+  if($("llmCfgProvider")) $("llmCfgProvider").value = prov;
+  if($("llmCfgBaseUrl")) $("llmCfgBaseUrl").value = c.base_url || "";
+  if($("llmCfgModel")) $("llmCfgModel").value = c.model || "";
+  if($("llmCfgReasoning")) $("llmCfgReasoning").value = c.reasoning || "off";
+  if($("llmCfgKey")) $("llmCfgKey").value = "";
+  llmFillModelList(prov);
+  const ov = $("llmCfgOverlay"); if(ov) ov.hidden = false;
+  setTimeout(()=>{ if($("llmCfgModel")) $("llmCfgModel").focus(); }, 50);
+}
+function llmCloseCfg(){
+  const ov = $("llmCfgOverlay"); if(ov) ov.hidden = true;
+}
+function llmFillModelList(prov){
+  const dl = $("llmCfgModelList"); if(!dl) return;
+  dl.innerHTML = "";
+  (LLM_PROVIDER_MODELS[prov] || LLM_PROVIDER_MODELS.custom || []).forEach(m=>{
+    const o = document.createElement("option"); o.value = m; dl.appendChild(o);
+  });
+}
+async function llmSaveCfg(){
+  const prov = ($("llmCfgProvider")||{}).value || "custom";
+  const base = (($("llmCfgBaseUrl")||{}).value || "").trim();
+  const model = (($("llmCfgModel")||{}).value || "").trim();
+  const key = (($("llmCfgKey")||{}).value || "").trim();
+  const reasoning = ($("llmCfgReasoning")||{}).value || "off";
+  const mode = ($("llmModeAuto") && $("llmModeAuto").checked) ? "auto" : "click";
+  if(!model){ showToast("请填写模型名"); return; }
+  const body = { provider: prov, base_url: base || (LLM_PROVIDER_DEFAULT[prov] || ""), model: model,
+                 reasoning: reasoning, mode: mode };
+  if(key) body.key = key;
+  const r = await api("/api/llm/config", {method:"POST", body:JSON.stringify(body)});
+  if(!r.ok){ showToast("保存失败"); return; }
+  await llmRefresh();
+  showToast("已保存");
+  llmCloseCfg();
+}
+
+function bindLlmUi(){
+  const btn = $("llmCfgBtn"); if(btn) btn.onclick = llmOpenCfg;
+  const save = $("llmCfgSave"); if(save) save.onclick = llmSaveCfg;
+  const cancel = $("llmCfgCancel"); if(cancel) cancel.onclick = llmCloseCfg;
+  const x = $("llmCfgX"); if(x) x.onclick = llmCloseCfg;
+  const ov = $("llmCfgOverlay"); if(ov) ov.onclick = (e)=>{ if(e.target === ov) llmCloseCfg(); };
+  const prov = $("llmCfgProvider");
+  if(prov) prov.onchange = ()=>{
+    const v = prov.value;
+    llmFillModelList(v);
+    const ur = $("llmCfgBaseUrl");
+    if(ur){
+      // 填该供应商默认 URL（custom 保留用户填的中转站 URL）
+      const cur = (ur.value || "").trim();
+      if(v === "custom"){
+        if(!cur) ur.value = "";
+      } else {
+        ur.value = LLM_PROVIDER_DEFAULT[v] || "";
+      }
+    }
+    const md = $("llmCfgModel");
+    if(md){
+      const list = LLM_PROVIDER_MODELS[v] || [];
+      if(list.length) md.placeholder = "例如：" + list.slice(0, 3).join(" / ");
+    }
+  };
+  // 推荐模式 radio 改变 → 立刻保存 mode
+  ["llmModeClick","llmModeAuto"].forEach(id=>{
+    const el = $(id); if(el) el.onchange = async ()=>{
+      const mode = ($("llmModeAuto") && $("llmModeAuto").checked) ? "auto" : "click";
+      await api("/api/llm/config", {method:"POST", body:JSON.stringify({mode})});
+      PV.llmMode = mode;
+    };
+  });
+}
+window.addEventListener("DOMContentLoaded", ()=>{ setTimeout(bindLlmUi, 1500); llmRefresh(); });
+
 async function checkSettings(){
   const s = await api("/api/settings");
+  llmRefresh();
   CFG_WEBUI = !!s.configured;
   $("setupPath").value = s.webui_root || "";
+  if($("setupComfyRoot")) $("setupComfyRoot").value = s.comfy_root || "";
+  if($("setupComfyOut")) $("setupComfyOut").textContent = s.comfy_output ? ("图库输出：" + s.comfy_output) : "";
   SET_AF = s.artist_format || "anima";
   const sel = $("setupAf"); if(sel){ sel.value = SET_AF; }
   updateAfPreview();
   const selScan = $("setupScan"); if(selScan){ selScan.value = s.scan_mode || "incremental"; }
+  applyTurbo(!!s.turbo);
+  const cbTurbo = $("setupTurbo"); if(cbTurbo){ cbTurbo.checked = !!s.turbo; }
   if(!s.configured){
     $("setup").classList.add("show");
     boot();   // 未配置也先启动（ComfyUI 源可用），设置框叠在上面
@@ -3066,10 +5145,11 @@ async function checkSettings(){
 $("btnSetup").onclick = ()=>$("setup").classList.add("show");
 $("btnSetupSkip").onclick = ()=>{ CFG_WEBUI = false; $("setup").classList.remove("show"); if(!BOOTED) boot(); };
 $("btnSetupSave").onclick = async ()=>{
-  const r = await api("/api/settings", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({webui_root: $("setupPath").value, artist_format: $("setupAf").value, scan_mode: $("setupScan").value})});
+  const r = await api("/api/settings", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({comfy_root: $("setupComfyRoot") ? $("setupComfyRoot").value : "", webui_root: $("setupPath").value, artist_format: $("setupAf").value, scan_mode: $("setupScan").value, turbo: !!(($("setupTurbo") || {}).checked)})});
   const msg = $("setupMsg");
   if(r.ok){
     CFG_WEBUI = true;
+    applyTurbo(!!((document.getElementById("setupTurbo") || {}).checked));   // 立刻生效，不用等下次启动
     msg.textContent = t("setupSaved"); msg.className = "msg ok";
     setTimeout(()=>{ $("setup").classList.remove("show"); if(!BOOTED) boot(); else { refreshSource(); } }, 500);
   }
@@ -3133,6 +5213,14 @@ function syncFsButtons(){
   b.title = ok ? (FS_PATH || "") : (t("fsPickHint") || "先进入一个文件夹再选择");
 }
 $("btnBrowse").onclick = ()=>{ $("fsPicker").classList.add("show"); fsShowDrives(true); };
+$("btnBrowseComfy").onclick = ()=>{
+  FS_MODE = "pack";
+  FS_PICK_CB = (p)=>{
+    if($("setupComfyRoot")) $("setupComfyRoot").value = p;
+    if($("setupComfyOut")) $("setupComfyOut").textContent = "";
+  };
+  $("fsPicker").classList.add("show"); fsShowDrives(true);
+};
 $("fsUp").onclick = async ()=>{
   if(!FS_PATH || FS_DRIVES_MODE){ fsShowDrives(false); return; }
   try{
@@ -3362,7 +5450,7 @@ function renderArtists(){
       ART_COVER_IDX[key] = 0;
     }
     const cover = artCurrentCover(a);
-    const coverSrc = cover ? imgUrl("comfyui", cover) : "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#22252b"/><text x="100" y="108" font-size="60" text-anchor="middle" fill="#8a91a0">🎨</text></svg>');
+    const coverSrc = cover ? thumbUrl("comfyui", cover, 200, true) : "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#22252b"/><text x="100" y="108" font-size="60" text-anchor="middle" fill="#8a91a0">🎨</text></svg>');
     const d = document.createElement("div");
     d.className = "artist-card" + (a.count ? "" : " ac-placeholder"); d.dataset.key = key; d.dataset.name = a.name;
     const inSide = AW_LIST.find(x=>artSelKey(x.name)===key);
@@ -3383,7 +5471,7 @@ function renderArtists(){
           const ft = (a.features || []).slice(0, 3).map(s=>`<span class="al-chip al-chip-ero">${esc(s)}</span>`).join("");
           return (st || ft) ? `<div class="al-chips">${st}${ft}</div>` : "";
         })()}
-        <div class="ac-tag">${esc(a.display || "@" + a.name)}</div>
+        <div class="ac-tag">${esc(afBase(a.name))}</div>
         <div class="ac-sub">
           <span class="cnt" title="${LANG === "zh" ? (a.db_posts ? `Danbooru 收录 ${Number(a.db_posts).toLocaleString()} · 本库 ${Number(a.count||0).toLocaleString()}` : `本库作品数 ${Number(a.count||0).toLocaleString()}`) : (a.db_posts ? `Danbooru ${Number(a.db_posts).toLocaleString()} · local ${Number(a.count||0).toLocaleString()}` : `local ${Number(a.count||0).toLocaleString()}`)}">🖼 ${a.db_posts ? Number(a.db_posts).toLocaleString() : Number(a.count||0).toLocaleString()}${a.db_posts ? `<small class="cnt-local"> ·本${Number(a.count||0).toLocaleString()}</small>` : ""}</span>
           <span>⚖ ${(a.weight??1).toFixed(2)}</span>
@@ -3429,7 +5517,7 @@ async function artNextCover(a, dir){
   ART_COVER_IDX[key] = ((ART_COVER_IDX[key]||0) + dir + list.length) % list.length;
   const d = document.querySelector(`.artist-card[data-key="${CSS.escape(key)}"]`);
   if(d){
-    d.querySelector(".ac-cover img").src = imgUrl("comfyui", list[ART_COVER_IDX[key]]);
+    d.querySelector(".ac-cover img").src = thumbUrl("comfyui", list[ART_COVER_IDX[key]], 260, true);
     d.querySelector(".ac-idx").textContent = `${(ART_COVER_IDX[key]||0)+1}/${list.length}`;
   }
 }
@@ -3601,7 +5689,7 @@ function renderAiGrid(){
     d.className = "item";
     const isVideo = it.type === "video" || /\.(mp4|webm|mov|mkv|avi|gif)$/i.test(it.file||"");
     d.style.position = "relative";
-    d.innerHTML = `<img class="thumb" src="${imgUrl("comfyui", it.file)}" loading="lazy" alt="">${isVideo ? '<span class="ai-it-ic">🎬</span>' : ""}`;
+    d.innerHTML = `<img class="thumb" src="${thumbUrl("comfyui", it.file, 200, true)}" loading="lazy" alt="">${isVideo ? '<span class="ai-it-ic">🎬</span>' : ""}`;
     d.onclick = async ()=>{
       aiOpenBig(it);            // 弹窗内先放大（保留原有体验）
       // 同时进灯箱：以"该画师这批作品"为上下文，左右键可连续翻
@@ -3672,7 +5760,7 @@ function showArtInfo(a, kind){
     try{
       $("artInfoModal").classList.add("show");
       const info = $("aiInfoPanel");
-      if(info) info.innerHTML = `<div class="ai-card"><div class="ai-spec-big">${esc(a.note || a.name)}</div><div class="ai-v">@${esc(a.name)}</div></div>`;
+      if(info) info.innerHTML = `<div class="ai-card"><div class="ai-spec-big">${esc(a.note || a.name)}</div><div class="ai-v">${esc(afBase(a.name))}</div></div>`;
     }catch(e2){}
     try{ if(window.__aiErrLog) window.__aiErrLog.push(e.message); }catch(e3){}
     console.error("showArtInfo:", e);
@@ -3878,7 +5966,7 @@ function renderAWM(){
   if(!AWM.items.length){ grid.innerHTML = '<div class="empty">' + (LANG === "zh" ? "没有作品" : "No works") + '</div>'; return; }
   AWM.items.forEach(it=>{
     const d = document.createElement("div"); d.className = "item awm-item" + (AWM.selFile === it.file ? " sel" : "");
-    d.innerHTML = `<img class="thumb" src="${imgUrl("comfyui", it.file)}" loading="lazy" alt=""><div class="badge">${esc(it.model||"")}</div>`;
+    d.innerHTML = `<img class="thumb" src="${thumbUrl("comfyui", it.file, 200, true)}" loading="lazy" alt=""><div class="badge">${esc(it.model||"")}</div>`;
     d.onclick = async ()=>{
       // 先更新右侧参数面板
       AWM.selFile = it.file; awmShowMeta(it); renderAWM();
@@ -3949,7 +6037,7 @@ function artRenderSide(){
   AW_LIST.forEach(x=>{
     const item = document.createElement("div"); item.className = "aw-item";
     item.innerHTML = `
-      <img src="${x.cover ? imgUrl("comfyui", x.cover) : ""}" alt="">
+      <img src="${x.cover ? thumbUrl("comfyui", x.cover, 96, true) : ""}" alt="">
       <span class="awi-name" title="点击复制">${esc(afBase(x.name))}</span>
       <span class="awi-w">
         <button class="wstep" data-d="-1" title="−">◀</button>
@@ -4029,7 +6117,7 @@ function renderChains(){
     const cur = $("awPromptText").value.trim();
     const d = document.createElement("div");
     d.className = "aw-chain" + (cur && cur === (c.prompt || "").trim() ? " on" : "");
-    const cov = c.cover ? `<img src="${imgUrl(c.cover.source || "comfyui", c.cover.file)}" loading="lazy" alt="">` : `<span style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:16px">🎨</span>`;
+    const cov = c.cover ? `<img src="${thumbUrl(c.cover.source || "comfyui", c.cover.file, 96, true)}" loading="lazy" alt="">` : `<span style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:16px">🎨</span>`;
     d.innerHTML = `${cov}
       <span class="acn" title="${esc(c.prompt || "")}">${esc(c.name)}</span>
       <span class="acc">${(c.artists || []).length}</span>
@@ -4197,7 +6285,7 @@ function renderArtlib(){
     const badge = a.posts >= 1000 ? "🔥" : "";
     const cov = alCurrentCover(a);
     const coverHtml = cov
-      ? `<img src="${imgUrl("comfyui", cov)}" loading="lazy" alt="">`
+      ? `<img src="${thumbUrl("comfyui", cov, 240, true)}" loading="lazy" alt="">`
       : `<div class="al-ph">🎨</div>`;
     const sexChips = (a.sex_tags || []).slice(0, 4)
       .map(t2=>`<span class="al-chip al-chip-ero">${esc(t2)}</span>`).join("");
@@ -4268,7 +6356,7 @@ async function alNextCover(a, dir){
   const d = document.querySelector(`.al-card[data-key="${CSS.escape(k)}"]`);
   if(d){
     const img = d.querySelector(".ac-cover img");
-    if(img) img.src = imgUrl("comfyui", list[AL_COVER_IDX[k]]);
+    if(img) img.src = thumbUrl("comfyui", list[AL_COVER_IDX[k]], 240, true);
     const idxEl = d.querySelector(".ac-idx");
     if(idxEl) idxEl.textContent = `${(AL_COVER_IDX[k]||0)+1}/${list.length}`;
   }
@@ -4377,6 +6465,21 @@ $("alPgLast").onclick = ()=>{ AL.page = Math.max(1, Math.ceil(AL.total/AL.size))
 // ---------- 启动 ----------
 let BOOTED = false;
 // 增量刷新扫描并等待完成（显示进度条）。skipFirst=true 表示仅触发增量扫描、不重复初始化下拉。
+// 极速模式的懒加载闸门：记录哪些面板还没拉过
+const TURBO_LAZY = { pending: false, done: {} };
+/** 极速模式下，用户第一次打开某面板时补拉它依赖的数据 */
+async function turboEnsure(what){
+  if(!turboOn()) return;
+  if(TURBO_LAZY.done[what]) return;
+  TURBO_LAZY.done[what] = true;
+  try{
+    if(what === "models") await loadModels();
+    else if(what === "samplers") await loadSamplers();
+    else if(what === "loras") await loadLoras();
+    else if(what === "stats") await loadStats();
+  }catch(e){}
+}
+
 async function _bootScan(skipFirst){
   try{ await fetch(`${API}/api/boot`); }catch(e){}
   if(!skipFirst) await load(true);
@@ -4421,7 +6524,13 @@ async function boot(){
   }
   BOOTED = true;
   await loadDefaultFavs(); await loadFolders(); await loadChains();
-  await loadModels(); await loadSamplers(); await loadLoras(); await loadStats();
+  if(turboOn()){
+    // 极速模式：启动只拉「当前要看的那一页」需要的东西。
+    // 模型/LoRA/统计/画师库等一律等用户真的点开对应面板再请求。
+    TURBO_LAZY.pending = true;
+  } else {
+    await loadModels(); await loadSamplers(); await loadLoras(); await loadStats();
+  }
   await _bootScan(false);
 }
 
@@ -4659,6 +6768,1359 @@ try{
 checkSettings();
 // 把 [data-ic] 占位填成 SVG 图标（在脚本末尾统一画一次）
 try { if(window.ICON) ICON.paint(document); } catch(e){}
+
+// ══════════════════════════════════════════════════════════════════
+// 提示词工作台：分类树 / 标签网格 / 草稿
+// 懒加载：点开 tab 才拉分类树 + 首批标签；离开释放（含后端 release）
+// ══════════════════════════════════════════════════════════════════
+// 互斥组：同组只能选一个（头发长度 / 发色 / 服装款式等）
+// 屏蔽 IP：点击不生效 + 悬停显示气泡
+const PV_BLOCKED_IP = {
+  "boku_no_hero_academia": "我的妈妈死了",
+};
+const PV_BLOCKED_ZH = "我的鬼子学院";
+const PV_EXCLUSIVE = [
+  ["short_hair", "medium_hair", "long_hair", "very_long_hair", "absurdly_long_hair"],
+  // 发色
+  ["white_hair", "blonde_hair", "black_hair", "brown_hair", "blue_hair", "pink_hair",
+   "red_hair", "purple_hair", "green_hair", "orange_hair", "yellow_hair", "grey_hair",
+   "silver_hair", "aqua_hair"],
+];
+
+const PV = {
+  inited: false, loading: false,
+  tree: null,                 // 分类树
+  cat: "", group: "", sub: "", series: "", media: "",
+  q: "", sort: "count",
+  page: 1, pageSize: 120, total: 0,
+  items: [],
+  hasImg: false,          // 「只看有图」开关
+  userCustom: null,       // 用户自定义（大类/子类/tag/收藏/提示词）
+  recs: [],               // DeepSeek 推荐（{name,zh,why}）
+  recHistory: [],         // 最近 3 轮推荐的 name 列表（3 轮内不重复）
+  llmOn: false,           // 推荐开关
+  llmMode: "click",       // 推荐模式：click（点一次）/ auto（5 秒轮询）
+  llmTimer: null,         // 定时器
+  llmBusy: false,         // 正在请求
+  draftPos: "", draftNeg: "", extraReq: "",
+};
+const PV_LS = "gallery4comfyui-prompt-draft";
+let PV_LOADING_MORE = false;
+
+function pvLoadDraft(){
+  try{
+    const raw = localStorage.getItem(PV_LS);
+    if(raw){ const o = JSON.parse(raw); PV.draftPos = o.pos || ""; PV.draftNeg = o.neg || ""; PV.extraReq = o.extra || ""; }
+  }catch(e){}
+  $("pvPos").value = PV.draftPos;
+  $("pvNeg").value = PV.draftNeg;
+  if($("pvExtra")) $("pvExtra").value = PV.extraReq || "";
+  pvRenderDraftCount();
+}
+function pvSaveDraft(){
+  try{ localStorage.setItem(PV_LS, JSON.stringify({pos: PV.draftPos, neg: PV.draftNeg, extra: PV.extraReq})); }catch(e){}
+}
+function pvRenderDraftCount(){
+  $("pvDraftCount").textContent = (PV.draftPos ? 1 : 0) + (PV.draftNeg ? 1 : 0);
+  // 草稿里的 tag 列表
+  const list = $("pvDraftList");
+  if(!list) return;
+  const toks = (PV.draftPos || "").split(",").map(x=>x.trim()).filter(Boolean);
+  list.innerHTML = "";
+  toks.forEach((tk, i)=>{
+    const d = document.createElement("div");
+    d.innerHTML = `<span>${esc(tk)}</span><button data-i="${i}" title="移除">✕</button>`;
+    list.appendChild(d);
+  });
+  list.querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>{
+      const i = Number(b.dataset.i);
+      const arr = PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean);
+      arr.splice(i, 1);
+      PV.draftPos = arr.join(", ");
+      $("pvPos").value = PV.draftPos;
+      pvSaveDraft(); pvRenderDraftCount();
+    };
+  });
+}
+function pvEnsure(){
+  if(!PV.inited && !PV.loading){ pvInit(); }
+  else { pvLoadTags(true); }
+}
+function pvRelease(){
+  // 离开提示词视图：停掉推荐定时器 + 清 DOM + 状态，通知后端释放 tagmap
+  try{ if(typeof pvLlmStop === "function") pvLlmStop(); }catch(e){}
+  PV.items = [];
+  if($("pvGrid")) $("pvGrid").innerHTML = "";
+  if($("pvTree")) $("pvTree").innerHTML = "";
+  PV.inited = false; PV.tree = null; PV.page = 1; PV.total = 0;
+  try{ api("/api/prompt/tags/release").catch(()=>{}); }catch(e){}
+}
+async function pvInit(){
+  if(PV.loading) return;
+  PV.loading = true;
+  try{
+    pvLoadDraft();
+    const t = await api("/api/prompt/categories");
+    PV.tree = t;
+    try{
+      const uc = await api("/api/prompt/user/custom");
+      if(uc && uc.ok) PV.userCustom = uc.data;
+    }catch(e){}
+    renderPvTree();
+    await pvLoadTags(true);
+    PV.inited = true;
+  }catch(e){
+    if($("pvHint")) $("pvHint").textContent = "加载失败";
+  }finally{ PV.loading = false; }
+}
+function renderPvTree(){
+  const box = $("pvTree");
+  if(!box) return;
+  const cats = (PV.tree && PV.tree.categories) || [];
+  box.innerHTML = "";
+  cats.forEach(c=>{
+    const det = document.createElement("details");
+    const sum = document.createElement("summary");
+    sum.dataset.cat = c.name;
+    sum.innerHTML = `<span class="pv-cat-nm">${esc(xlCat(c.name))}</span> <span class="pv-cnt">${c.count}</span>`;
+    det.appendChild(sum);
+    sum.onclick = async (e)=>{ e.stopPropagation(); pvPickCat(c.name); };
+    sum.oncontextmenu = (e)=>{
+      e.preventDefault(); e.stopPropagation();
+      if(c.src === "user") return;      // ★ 收藏 不走这里
+      pvRenameCatDialog(c.orig || c.name, c.name);
+    };
+    // 有 parent 字段的分类（如 通用）：按父组分组（父组可折叠）
+    const hasParent = c.groups.some(g => g.parent);
+    if(hasParent){
+      const byParent = {};
+      c.groups.forEach(g => { const p = g.parent || "其他"; (byParent[p] = byParent[p] || []).push(g); });
+      Object.keys(byParent).forEach(pname=>{
+        const pdet = document.createElement("details");
+        const psum = document.createElement("summary");
+        psum.className = "pv-parent";
+        const pcount = byParent[pname].reduce((a, g) => a + g.count, 0);
+        psum.innerHTML = `<span>${esc(xlGroup(pname))}</span> <span class="pv-cnt">${pcount}</span>`;
+        pdet.appendChild(psum);
+        byParent[pname].forEach(g=>{ pdet.appendChild(makePvGroupNode(c, g)); });
+        det.appendChild(pdet);
+      });
+    } else {
+      c.groups.forEach(g=>{ det.appendChild(makePvGroupNode(c, g)); });
+    }
+    box.appendChild(det);
+  });
+
+  // ═══ 用户自定义树（无限层级）═══
+  const uc = PV.userCustom || {};
+  const nodes = uc.nodes || [];
+  const utags = uc.tags || [];
+  const byParent = {};
+  nodes.forEach(n=>{
+    const p = n.parent || "";
+    (byParent[p] = byParent[p] || []).push(n);
+  });
+  Object.keys(byParent).forEach(p=> byParent[p].sort((a,b)=>(a.order||0)-(b.order||0)));
+  const tagByParent = {};
+  utags.forEach(t=>{ const p = t.parent || ""; (tagByParent[p] = tagByParent[p] || []).push(t); });
+
+  // 递归渲染一个用户节点（details）
+  function makeNode(n, depth){
+    const det = document.createElement("details");
+    det.className = "pv-unode";
+    det.dataset.nid = n.id;
+    det.style.setProperty("--depth", depth);
+    const sum = document.createElement("summary");
+    sum.className = "pv-usum";
+    sum.dataset.nid = n.id;
+    // 这个节点包含的 tag 数（递归）
+    const cnt = countNodeTags(n.id);
+    sum.innerHTML = `<span class="pv-unm">${esc(n.name)}</span><span class="pv-cnt">${cnt}</span>`;
+    // 删除按钮
+    const del = document.createElement("button");
+    del.className = "pv-del"; del.textContent = "✕"; del.title = "删除";
+    del.onclick = (e)=>{ e.stopPropagation(); pvDelNode(n.id); };
+    sum.appendChild(del);
+    // 拖拽 handle（整行可拖）
+    sum.draggable = true;
+    sum.addEventListener("dragstart", (e)=>{
+      e.stopPropagation();
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", "node:" + n.id);
+      e.dataTransfer.setData("application/x-pv", "node:" + n.id);
+      det.classList.add("pv-dragging");
+    });
+    sum.addEventListener("dragend", ()=>{ det.classList.remove("pv-dragging"); });
+    det.appendChild(sum);
+    sum.oncontextmenu = (e)=>{ e.preventDefault(); e.stopPropagation(); pvRenameUserNodeDialog(n.id, n.name); };
+    sum.onclick = async (e)=>{
+      e.stopPropagation();
+      if(PV.selUserNode === n.id){
+        // 再次点击 → 取消选择
+        PV.selUserNode = null; PV.cat = ""; PV.group = "";
+        pvHighlightTree(); await pvLoadTags(true);
+      } else {
+        PV.selUserNode = n.id; PV.cat = "user:" + n.id; PV.group = ""; PV.sub = "";
+        PV.series = ""; PV.media = ""; PV.page = 1;
+        pvHighlightTree(); await pvLoadTags(true);
+      }
+    };
+
+    // 子：tag 虚位（＋）+ tag 列表 + 子节点虚位（＋）
+    (tagByParent[n.id] || []).forEach(t=>{
+      const row = document.createElement("div");
+      row.className = "pv-utag";
+      row.draggable = true;
+      row.dataset.tagname = t.name;
+      row.dataset.parent = n.id;
+      row.innerHTML = `<span class="pv-utag-nm">${esc(pvTagMain(t))}</span>
+                       <span class="pv-utag-en">${esc(pvTagSub(t))}</span>
+                       <button class="pv-del" title="删除">✕</button>`;
+      row.querySelector(".pv-del").onclick = (e)=>{
+        e.stopPropagation(); e.preventDefault(); pvDelTag(t.name);
+      };
+      row.onclick = ()=>{ pvPick(t.name); };
+      row.addEventListener("dragstart", (e)=>{
+        e.stopPropagation();
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("application/x-pv", "tag:" + t.name);
+        row.classList.add("pv-dragging");
+      });
+      row.addEventListener("dragend", ()=>{ row.classList.remove("pv-dragging"); });
+      // 拖到 tag 上 → 变同 parent 的兄弟（排序）
+      attachDropTarget(row, n.id);
+      det.appendChild(row);
+    });
+    // 子节点递归
+    (byParent[n.id] || []).forEach(child=>{
+      det.appendChild(makeNode(child, (depth||0) + 1));
+    });
+    // 子级「＋ 新建」：跟 .pv-usum（同级节点）同尺寸，放在该级最后
+    const nodeAdd = document.createElement("div");
+    nodeAdd.className = "pv-usum-add";
+    nodeAdd.textContent = "＋ 新建";
+    nodeAdd.onclick = (e)=>{ e.stopPropagation(); pvInlineNewNode(nodeAdd, n.id); };
+    det.appendChild(nodeAdd);
+    attachDropTarget(det, n.id);
+    return det;
+  }
+  function countNodeTags(nid){
+    // 递归统计 tag + 提示词（同 tag 规则）
+    let cnt = 0;
+    const ids = new Set();
+    const stack = [nid];
+    while(stack.length){
+      const x = stack.pop();
+      if(ids.has(x)) continue; ids.add(x);
+      cnt += (tagByParent[x] || []).length;
+      (byParent[x] || []).forEach(c=>stack.push(c.id));
+    }
+    // 提示词（prompts[].parent 属于这些节点）
+    ((PV.userCustom && PV.userCustom.prompts) || []).forEach(p=>{
+      const pp = (p.parent || "");
+      if(pp && ids.has(pp)) cnt += 1;
+    });
+    return cnt;
+  }
+
+  // 顶层用户节点
+  (byParent[""] || []).forEach(n=> box.appendChild(makeNode(n, 0)));
+  // 顶层 tag（parent=""，没有归类的）
+  // （暂不展示顶层 tag，避免和官方树混）
+
+  // ═══ 大类级「＋ 新建」：跟 .pv-unode 同级 ───
+  const topAdd = document.createElement("div");
+  topAdd.className = "pv-usum-add pv-top-add";
+  topAdd.textContent = "＋ 新建";
+  topAdd.onclick = (e)=>{ e.stopPropagation(); pvInlineNewNode(topAdd, ""); };
+  box.appendChild(topAdd);
+  if(LANG === "en") try{ autoEnText(box); }catch(e){}
+
+  // ═══ 底部 ═══
+
+}
+
+/** 「＋ 新建节点」虚位行（可内联输入） */
+function pvMakeNodeAddRow(parentId){
+  const r = document.createElement("div");
+  r.className = "pv-usum-add";
+  r.textContent = "＋ 新建子类";
+  r.onclick = (e)=>{ e.stopPropagation(); pvInlineNewNode(r, parentId); };
+  return r;
+}
+
+/** 「＋ 添加 tag」虚位行（点击 → 输入英文/长串 → AI 命名） */
+function pvMakeTagAddRow(parentId){
+  const r = document.createElement("div");
+  r.className = "pv-utag-add";
+  r.textContent = "＋ 添加 tag";
+  r.onclick = (e)=>{ e.stopPropagation(); pvInlineNewTag(r, parentId); };
+  return r;
+}
+
+/** 内联创建节点：把虚位行替换成一个 input */
+function pvInlineNewNode(row, parentId){
+  if(row.querySelector("input")) return;
+  const inp = document.createElement("input");
+  inp.className = "pv-inline-input";
+  inp.placeholder = parentId ? "子类名称…" : "大类名称…";
+  row.textContent = "";
+  row.appendChild(inp);
+  inp.focus();
+  let done = false;
+  const commit = async ()=>{
+    if(done) return; done = true;
+    const v = inp.value.trim();
+    if(!v){ pvReloadTree(); return; }
+    const r = await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"add", name:v, parent:parentId || ""})});
+    if(!r.ok){ showToast(r.error || "新建失败"); pvReloadTree(); return; }
+    PV.userCustom = r.custom;
+    await pvReloadTree();
+    showToast("已新建：" + v);
+  };
+  inp.onkeydown = async (e)=>{
+    if(e.key === "Enter"){ e.preventDefault(); commit(); }
+    if(e.key === "Escape"){ e.preventDefault(); pvReloadTree(); }
+  };
+  inp.onblur = ()=>{ commit(); };
+}
+
+/** 内联添加 tag：输入英文/长串 + 「AI 命名」按钮 + 「添加」 */
+function pvInlineNewTag(row, parentId){
+  if(row.querySelector("input, textarea")) return;
+  row.innerHTML = "";
+  row.classList.add("pv-tag-editor");
+  const inp = document.createElement("textarea");
+  inp.className = "pv-inline-input pv-inline-ta";
+  inp.placeholder = "英文 tag（单个或一长串，可多行）…";
+  inp.rows = 2;
+  const zhInput = document.createElement("input");
+  zhInput.className = "pv-inline-zh";
+  zhInput.placeholder = "中文名（可留空，保存后自动生成）";
+  const ok = document.createElement("button");
+  ok.className = "pv-add-ok"; ok.textContent = "确定";
+  row.appendChild(inp); row.appendChild(zhInput); row.appendChild(ok);
+  inp.focus();
+  inp.addEventListener("keydown", (e)=>{
+    if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); ok.click(); }
+    if(e.key === "Escape"){ e.preventDefault(); pvReloadTree(); }
+  });
+  ok.onclick = async (e)=>{
+    e.stopPropagation();
+    const name = inp.value.trim();
+    if(!name) return showToast("先输入英文 tag");
+    ok.disabled = true; ok.textContent = "保存中…";
+    try{
+      const r = await api("/api/prompt/user/tag", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"add", name, zh: zhInput.value.trim(), parent: parentId})});
+      if(!r.ok) return showToast(r.error || "添加失败");
+      PV.userCustom = r.custom;
+      await pvReloadTree();
+      showToast("已添加 tag：" + name);
+    } finally { ok.disabled = false; ok.textContent = "确定"; }
+  };
+}
+
+/** 拖放目标：drop 时把源（node/tag）移到本节点的 parent 或排序 */
+function attachDropTarget(el, parentId){
+  const zoneOf = (e)=>{
+    const r = el.getBoundingClientRect();
+    const y = e.clientY - r.top;
+    const h = r.height || 1;
+    if(y < h * 0.3) return "before";
+    if(y > h * 0.7) return "after";
+    return "into";
+  };
+  let lastZone = "";
+  el.addEventListener("dragover", (e)=>{
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const z = zoneOf(e);
+    if(z !== lastZone){
+      el.classList.remove("pv-drop-before", "pv-drop-after", "pv-drop-hint");
+      el.classList.add(z === "before" ? "pv-drop-before"
+                     : z === "after" ? "pv-drop-after" : "pv-drop-hint");
+      lastZone = z;
+    }
+  });
+  el.addEventListener("dragleave", ()=>{
+    el.classList.remove("pv-drop-before", "pv-drop-after", "pv-drop-hint");
+    lastZone = "";
+  });
+  el.addEventListener("drop", async (e)=>{
+    e.preventDefault(); e.stopPropagation();
+    const z = zoneOf(e);
+    el.classList.remove("pv-drop-before", "pv-drop-after", "pv-drop-hint");
+    lastZone = "";
+    const payload = e.dataTransfer.getData("application/x-pv");
+    if(!payload) return;
+    const [kind, val] = payload.split(":");
+    if(kind === "node"){
+      if(z === "before" || z === "after"){
+        // 同层排序：移动到 parentId 下，插到目标节点前/后
+        const r0 = await api("/api/prompt/user/custom");
+        const nodes = (r0 && r0.data && r0.data.nodes) || [];
+        const target = nodes.find(n => n.id === parentId);
+        const targetParent = target ? (target.parent || "") : "";
+        if(z === "before"){
+          await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({action:"move", id: val, parent: targetParent, before: parentId})});
+        } else {
+          // after：找 target 的下一兄弟作 before 锚点
+          const sibs = nodes.filter(n => (n.parent || "") === targetParent)
+                            .sort((a,b) => (a.order||0) - (b.order||0));
+          const ti = sibs.findIndex(n => n.id === parentId);
+          const next = ti >= 0 ? sibs[ti + 1] : null;
+          await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({action:"move", id: val, parent: targetParent, before: next ? next.id : ""})});
+        }
+      } else {
+        // into：嵌套为该节点的子
+        await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({action:"move", id: val, parent: parentId})});
+      }
+    } else if(kind === "tag"){
+      await api("/api/prompt/user/tag", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"add", name: val, zh: "", parent: parentId})});
+    }
+    const r = await api("/api/prompt/user/custom");
+    if(r && r.ok) PV.userCustom = r.data;
+    await pvReloadTree();
+  });
+}
+
+/** 右键官方大类 → 重命名（映射存 user_custom.cat_renames） */
+async function pvRenameCatDialog(orig, curName){
+  const v = await pvDlg("重命名大类「" + curName + "」", [
+    {id:"name", label:"新名字", value: curName === orig ? "" : curName, placeholder:"留空 = 恢复原名"},
+  ]);
+  if(!v) return;
+  const nm = (v.name || "").trim();
+  const r = await api("/api/prompt/user/catrename", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({old: orig, new: nm})});
+  if(!r.ok) return showToast(r.error || "重命名失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  showToast(nm ? ("已重命名：" + nm) : "已恢复原名");
+}
+
+/** 右键用户节点 → 重命名 */
+async function pvRenameUserNodeDialog(nid, curName){
+  const v = await pvDlg("重命名类「" + curName + "」", [
+    {id:"name", label:"新名字", value: curName},
+  ]);
+  if(!v) return;
+  const nm = (v.name || "").trim();
+  if(!nm) return showToast("名字不能空");
+  const r = await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"rename", id: nid, name: nm})});
+  if(!r.ok) return showToast(r.error || "重命名失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  showToast("已重命名：" + nm);
+}
+
+async function pvDelNode(nid){
+  if(!await pvConfirm("删除这个分类（连同下面的子类和 tag）？")) return;
+  const r = await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"del", id: nid})});
+  if(!r.ok) return showToast(r.error || "删除失败");
+  PV.userCustom = r.custom;
+  if(PV.cat === "user:" + nid){ PV.cat = ""; }
+  await pvReloadTree();
+  await pvLoadTags(true);
+}
+
+function makePvGroupNode(c, g){
+  const gd = document.createElement("div");
+  gd.className = "pv-group";
+  const gn = document.createElement("div");
+  gn.className = "pv-gname"; gn.dataset.cat = c.name; gn.dataset.group = g.name;
+  if(g.media) gn.dataset.media = "1";
+  let gname = pvGnameTag(g); if(LANG === "en") gname = xlGroup(gname);
+  const _blk = /boku_no_hero_academia/i.test(g.name) || gname === PV_BLOCKED_ZH;
+  gn.innerHTML = `<span>${esc(gname)}</span><span class="pv-cnt">${g.count}</span>`;
+  if(g.user){
+    const xd = document.createElement("button");
+    xd.className = "pv-del"; xd.textContent = "✕"; xd.title = "删除自定义子类";
+    xd.onclick = (e)=>{ e.stopPropagation(); pvDelGroup(c.name, g.name); };
+    gn.appendChild(xd);
+  }
+  if(_blk){
+    gn.classList.add("pv-blocked");
+    gn.dataset.tip = PV_BLOCKED_IP["boku_no_hero_academia"];
+    gn.onclick = (e)=>{ e.stopPropagation(); };
+    gn.addEventListener("mouseenter", ()=>{
+      let tip = document.getElementById("pvBlockedTip");
+      if(!tip){ tip = document.createElement("div"); tip.id = "pvBlockedTip"; tip.className = "pv-blocked-tip"; document.body.appendChild(tip); }
+      tip.textContent = PV_BLOCKED_IP["boku_no_hero_academia"];
+      const r = gn.getBoundingClientRect();
+      tip.style.left = (r.right + 8) + "px";
+      tip.style.top = (r.top + r.height/2) + "px";
+      tip.classList.add("show");
+    });
+    gn.addEventListener("mouseleave", ()=>{
+      const tip = document.getElementById("pvBlockedTip");
+      if(tip) tip.classList.remove("show");
+    });
+  } else {
+    gn.onclick = ()=>{ pvPickGroup(c.name, g.name); };
+  }
+  gd.appendChild(gn);
+  if(g.subs && g.subs.length){
+    const subs = document.createElement("div");
+    subs.className = "pv-subs";
+    g.subs.forEach(sb=>{
+      const b = document.createElement("button");
+      b.className = "pv-sub"; b.textContent = `${sb.name} ${sb.count}`;
+      b.dataset.cat = c.name; b.dataset.group = g.name; b.dataset.sub = sb.name;
+      b.onclick = ()=>{ pvPickGroup(c.name, g.name, sb.name); };
+      subs.appendChild(b);
+    });
+    gd.appendChild(subs);
+  }
+  return gd;
+}
+
+function pvZhName(catName, groupName){
+  // 从 PV.tree 找 group 的 zh 名（无则回落原名）
+  try{
+    const c = (PV.tree && PV.tree.categories || []).find(x => x.name === catName);
+    if(c && c.groups){
+      const g = c.groups.find(x => x.name === groupName);
+      if(g && g.zh && LANG !== "en") return g.zh;
+      if(LANG === "en") return xlGroup(groupName);
+    }
+  }catch(e){}
+  return groupName;
+}
+
+function pvHighlightTree(){
+  document.querySelectorAll("#pvTree .pv-gname").forEach(el=>{
+    const isChar = el.dataset.cat === "角色";
+    const isCopy = el.dataset.cat === "作品";
+    const isMedia = el.dataset.media === "1";
+    const match = isMedia ? (el.dataset.group === PV.media)
+                 : isChar ? (el.dataset.group === PV.series)
+                 : isCopy ? (el.dataset.group === PV.media)
+                 : (el.dataset.group === PV.group);
+    el.classList.toggle("on", (el.dataset.cat === PV.cat) && match && !PV.sub);
+  });
+  document.querySelectorAll("#pvTree .pv-sub").forEach(el=>{
+    el.classList.toggle("on", (el.dataset.cat === PV.cat) && (el.dataset.group === PV.group) && (el.dataset.sub === PV.sub));
+  });
+  document.querySelectorAll("#pvTree summary").forEach(el=>{
+    el.classList.toggle("on", el.dataset.cat === PV.cat && !PV.group);
+  });
+  document.querySelectorAll("#pvTree .pv-usum").forEach(el=>{
+    el.classList.toggle("pv-on", PV.cat === "user:" + el.dataset.nid);
+  });
+}
+async function pvPickCat(cat){
+  PV.cat = !cat ? "" : cat; PV.group = ""; PV.sub = ""; PV.series = ""; PV.media = ""; PV.page = 1; PV.recs = [];
+  // 切换分类清空搜索
+  PV.q = ""; const inp = $("pvSearch"); if(inp) inp.value = "";
+  pvHighlightTree();
+  await pvLoadTags(true);
+}
+async function pvPickGroup(cat, group, sub){
+  // 判断这个 group 是不是 media 组（角色大类里 游戏/动漫/漫画/真人）
+  const el = [...document.querySelectorAll("#pvTree .pv-gname")].find(x => x.dataset.cat === cat && x.dataset.group === group);
+  const isMediaGroup = el && el.dataset.media === "1";
+  PV.cat = cat || ""; PV.group = group || ""; PV.sub = sub || ""; PV.page = 1;
+  if(isMediaGroup){
+    PV.media = group || ""; PV.series = ""; PV.group = "";
+  } else {
+    // 角色大类的 group 是 series（所属作品）
+    PV.series = (cat === "角色") ? (group || "") : "";
+    if(cat === "角色") PV.group = "";
+    PV.media = (cat === "作品") ? (group || "") : "";
+    if(cat === "作品") PV.group = "";
+  }
+  PV.q = ""; const inp = $("pvSearch"); if(inp) inp.value = "";
+  pvHighlightTree();
+  await pvLoadTags(true);
+}
+async function pvLoadTags(reset){
+  if(PV_LOADING_MORE) return;
+  PV_LOADING_MORE = true;
+  if(reset){ PV.page = 1; PV.items = []; $("pvGrid").innerHTML = ""; }
+  try{
+    const qs = new URLSearchParams();
+    if(PV.cat && PV.cat.indexOf("user:") === 0){
+      qs.set("user_parent", PV.cat.slice(5));
+    } else if(PV.cat) qs.set("cat", PV.cat);
+    if(PV.group) qs.set("group", PV.group);
+    if(PV.sub) qs.set("sub", PV.sub);
+    if(PV.series) qs.set("series", PV.series);
+    if(PV.media) qs.set("media", PV.media);
+    if(PV.q) qs.set("q", PV.q);
+    qs.set("page", PV.page); qs.set("page_size", PV.pageSize);
+    qs.set("sort", PV.sort);
+    if(PV.hasImg) qs.set("has_image", "1");
+    const r = await api("/api/prompt/tags?" + qs.toString());
+    PV.total = r.total || 0;
+    const items = r.items || [];
+    PV.items = PV.items.concat(items);
+    if(reset && PV.llmOn && PV.recs && PV.recs.length){
+      // 推荐放最前（去重——如果同名的已在 items 里则跳过）
+      const names = new Set(items.map(x => x.name));
+      const recItems = PV.recs.filter(x => !names.has(x.name)).map(x => ({
+        name: x.name, zh: x.zh || "", cat: "", sub: "", post_count: x.post_count || 0,
+        src: "llm", rec: true, why: x.why || ""
+      }));
+      renderPvTags(recItems, true);
+    }
+    renderPvTags(items);
+    if(reset){ pvEnsureAddTile(); pvRenderPromptCards(); }
+    if(LANG === "en") try{ autoEnText(); }catch(e){}
+    $("pvHint").textContent = (LANG === "en" ? `${PV.total} tags` + (PV.items.length < PV.total ? ` (showing ${PV.items.length})` : "") : `共 ${PV.total} 条` + (PV.items.length < PV.total ? `（已显示 ${PV.items.length}）` : ""));
+    $("pvMore").hidden = PV.items.length >= PV.total;
+    // 面包屑
+    const cr = $("pvCrumbs");
+    if(cr){
+      const parts = [];
+      if(PV.cat && PV.cat.indexOf("user:") === 0){
+        const nid = PV.cat.slice(5);
+        const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+        parts.push(nodePath(nodes, nid));
+      } else if(PV.cat) parts.push(PV.cat);
+      if(PV.series) parts.push(pvZhName("角色", PV.series));
+      if(PV.media) parts.push(PV.media);
+      if(PV.group) parts.push(PV.group);
+      if(PV.sub) parts.push(PV.sub);
+      if(PV.q) parts.push((LANG === "en" ? "Search: " : "搜：") + PV.q);
+      cr.innerHTML = parts.length ? parts.map(x=>`<b>${esc(x)}</b>`).join(" › ") : ("<b>" + (LANG === "en" ? "All" : "全部") + "</b>");
+    }
+  }catch(e){
+    if($("pvHint")) $("pvHint").textContent = "加载失败";
+  }finally{ PV_LOADING_MORE = false; }
+}
+/** 中间网格最前：加号方框（点击添加自定义提示词） */
+function pvEnsureAddTile(){
+  const grid = $("pvGrid"); if(!grid) return;
+  let tile = grid.querySelector(".pv-add-tile");
+  if(!tile){
+    tile = document.createElement("div");
+    tile.className = "pv-add-tile";
+    tile.innerHTML = `<div class="pv-add-plus">＋</div><div class="pv-add-lbl">新建提示词</div>`;
+    tile.onclick = ()=>pvAskNewPrompt();
+    tile.title = "新建提示词";
+  }
+  // 永远放到最前
+  if(grid.firstChild !== tile) grid.insertBefore(tile, grid.firstChild);
+}
+
+/** 选择要新建什么 */
+
+/** 选择要新建什么 */
+async function pvPickAddType(){
+  const v = await pvDlg("新建什么？", [{
+    id: "kind", label: "类型", type: "select",
+    options: [
+      {value:"cat", label:"新建大类"},
+      {value:"group", label:"新建子类（不给父母 → 也可新建顶层）"},
+      {value:"tag", label:"添加 tag"},
+      {value:"prompt", label:"添加提示词"},
+    ], value: "cat"
+  }]);
+  if(!v) return;
+  if(v.kind === "cat") return pvAskNewCat();
+  if(v.kind === "group") return pvAskNewGroup();
+  if(v.kind === "tag") return pvAskNewTag();
+  if(v.kind === "prompt") return pvAskNewPrompt();
+}
+
+/** 把保存的自定义提示词以卡片形式显示在网格里 */
+function pvRenderPromptCards(){
+  const grid = $("pvGrid"); if(!grid) return;
+  // 先移除旧卡片
+  grid.querySelectorAll(".pv-prompt-card").forEach(c => c.remove());
+  let prompts = (PV.userCustom && PV.userCustom.prompts) || [];
+  // 选中了某用户节点 → 只显示该节点（及子节点）下的提示词
+  const _sel = (PV.cat && PV.cat.indexOf("user:") === 0) ? PV.cat.slice(5) : "";
+  if(_sel){
+    const ids = new Set([_sel]);
+    const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+    let grew = true;
+    while(grew){
+      grew = false;
+      nodes.forEach(n=>{ if((n.parent||"") && ids.has(n.parent) && !ids.has(n.id)){ ids.add(n.id); grew = true; } });
+    }
+    prompts = prompts.map((p,i)=>({...p, _i:i})).filter(p=>ids.has(p.parent||""));
+    if(!prompts.length) return;
+  } else {
+    // 非用户节点（官方分类 / 全部）不显示自定义提示词
+    return;
+  }
+  if(!prompts.length) return;
+  const frag = document.createDocumentFragment();
+  prompts.forEach((p, i)=>{
+    const d = document.createElement("div");
+    d.className = "pv-tag pv-prompt-card";
+    d.innerHTML = `<div class="pv-zh">${esc(p.title || "未命名")}</div>
+                   <div class="pv-en pv-prompt-text">${esc(p.text || "")}</div>
+                   <div class="pv-meta"><span>提示词</span><span></span></div>
+                   <button class="pv-del pv-prompt-del" title="删除">✕</button>`;
+    d.onclick = ()=>{
+      // 加入草稿（追加）
+      const cur = (PV.draftPos || "").trim();
+      PV.draftPos = cur ? (cur.replace(/\s*$/, "") + ", " + (p.text || "")) : (p.text || "");
+      $("pvPos").value = PV.draftPos; pvSaveDraft(); pvRenderDraftCount();
+      showToast("已加入草稿：" + (p.title || "未命名"));
+    };
+    d.querySelector(".pv-prompt-del").onclick = async (e)=>{
+      e.stopPropagation();
+      if(!await pvConfirm(`删除提示词「${p.title || "未命名"}」？`)) return;
+      const r = await api("/api/prompt/user/prompt", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"del", index: (p._i !== undefined ? p._i : i)})});
+      if(r.ok){ PV.userCustom = r.custom; pvRenderPromptCards(); }
+    };
+    frag.appendChild(d);
+  });
+  // 放在「＋ 新建提示词」方框之后
+  const tile = grid.querySelector(".pv-add-tile");
+  if(tile && tile.nextSibling) grid.insertBefore(frag, tile.nextSibling);
+  else grid.appendChild(frag);
+  if(LANG === "en") try{ autoEnText(grid); }catch(e){}
+}
+
+function renderPvTags(items, prepend){
+  const grid = $("pvGrid");
+  if(!grid) return;
+  // prepend=true：插到最前（就地更新推荐卡用）；否则追加末尾
+  const before = prepend ? grid.firstChild : null;
+  items.forEach(t=>{
+    const d = document.createElement("div");
+    d.className = "pv-tag" + (PV.draftPos.includes(t.name) ? " sel" : "");
+    d.dataset.name = t.name;
+    const cnt = t.post_count ? (t.post_count >= 1000 ? (t.post_count/1000).toFixed(0)+"k" : t.post_count) : "—";
+    // DeepSeek 推荐卡
+    if(t.rec) d.classList.add("pv-rec");
+    // 有图开关：卡片配缩略图（复用 /api/thumb，有 square=1）
+    let pvHtml = "";
+    if(PV.hasImg && t.img && t.img.file){
+      pvHtml = `<img class="pv-pv" loading="lazy" alt="" src="${thumbUrl(t.img.src || "comfyui", t.img.file, 200, true)}">`;
+    }
+    // 中文 C 位：中文名大字，英文名小字（title 仍给全名）
+    d.innerHTML = pvHtml + `
+      <div class="pv-zh" title="${esc(t.name)}">${esc(pvTagMain(t))}</div>
+      <div class="pv-en">${esc(pvTagSub(t))}</div>
+      <div class="pv-meta"><span>${t.rec ? "推荐" : esc(t.series || t.media || t.sub || "")}</span><span>${cnt}</span></div>` +
+      (t.rec && t.why ? `<div class="pv-why" title="${esc(t.why)}">${esc(t.why)}</div>` : "");
+    d.onclick = (e)=>{ if(e.altKey || e.shiftKey) pvPickNeg(t.name); else pvPick(t.name); };
+    d.oncontextmenu = (e)=>{ e.preventDefault(); pvToggleFav(t.name); };
+    if(t.fav || (PV.userCustom && (PV.userCustom.favs || []).includes(t.name))){
+      d.classList.add("pv-fav");
+      const star = document.createElement("span");
+      star.className = "pv-star"; star.textContent = "★"; star.title = "已收藏（右键取消）";
+      d.appendChild(star);
+    }
+    if(prepend) grid.insertBefore(d, grid.firstChild);
+    else grid.appendChild(d);
+  });
+}
+/** DeepSeek 推荐：开（按 llmMode 决定手动/自动） */
+function pvLlmStart(){
+  if(PV.llmOn) return;
+  if(PV.llmConfigured === false){ showToast("未配置 DeepSeek API key，请先到设置里填写"); return; }
+  if(!PV.draftPos.trim()){ showToast("先在草稿里选些 tag"); return; }
+  PV.llmOn = true;
+  const btn = $("pvLlmBtn");
+  const auto = (PV.llmMode === "auto");
+  if(btn){ btn.classList.add("on"); btn.textContent = auto ? "推荐：开（自动）" : "推荐：开"; }
+  pvLlmTick();                                   // 立即来一次
+  if(auto){
+    PV.llmTimer = setInterval(pvLlmTick, 5000);   // 每 5 秒自动轮询
+    showToast("推荐已开启（自动，每 5 秒）");
+  } else {
+    showToast("推荐已开启（手动）");
+  }
+}
+/** DeepSeek 推荐：关 */
+function pvLlmStop(){
+  if(!PV.llmOn) return;
+  PV.llmOn = false;
+  if(PV.llmTimer){ clearInterval(PV.llmTimer); PV.llmTimer = null; }
+  const btn = $("pvLlmBtn");
+  if(btn){ btn.classList.remove("on"); btn.textContent = "推荐：关"; }
+  // 清掉推荐卡：先给退场动画再重绘普通网格
+  const recCards = [...document.querySelectorAll("#pvGrid .pv-tag.pv-rec")];
+  recCards.forEach(c => c.classList.add("pv-rec-out"));
+  PV.recs = [];
+  if($("pvRecHd")) $("pvRecHd").hidden = true;
+  setTimeout(()=>{
+    PV.page = 1; PV.items = [];
+    const g = $("pvGrid"); if(g) g.innerHTML = "";
+    pvLoadTags(true);
+  }, 200);
+}
+/** 一次推荐请求（5 秒节拍） */
+/** 推荐去重名单：最近 3 轮历史 + 当前这轮 */
+function _pvExcludeNames(){
+  const set = new Set();
+  (PV.recHistory || []).forEach(arr => (arr || []).forEach(x => set.add(x)));
+  (PV.recs || []).forEach(x => set.add(x.name));
+  return [...set];
+}
+
+async function pvLlmTick(){
+  if(!PV.llmOn || PV.llmBusy) return;
+  if(!PV.draftPos.trim()){ return; }
+  PV.llmBusy = true;
+  try{
+    const r = await api("/api/llm/recommend", {method:"POST", body:JSON.stringify({
+      selected: PV.draftPos, negative: PV.draftNeg, count: 24,
+      cat: PV.cat || "", group: PV.group || "", sub: PV.sub || "",
+      series: PV.series || "", media: PV.media || "",
+      exclude: _pvExcludeNames(),
+      extra_requirement: PV.extraReq || ""
+    })});
+    if(!r.ok){
+      if(PV.llmOn && /未配置|API key/.test(String(r.error || ""))){
+        pvLlmStop();
+        showToast(r.error || "未配置 DeepSeek API key，请先到设置里填写");
+      }
+      return;
+    }
+    if(!PV.llmOn) return;
+    const newRecs = r.items || [];
+    // 找出将被「选中」的推荐（已加入草稿的 → 移出推荐区）
+    // 旧推荐里已在草稿中的：给退场动画
+    const grid = $("pvGrid");
+    if(grid){
+      // 1) 旧推荐卡按名字收集
+      const oldCards = [...grid.querySelectorAll(".pv-tag.pv-rec")];
+      const oldByName = {};
+      oldCards.forEach(c => { oldByName[c.dataset.name] = c; });
+      // 2) 旧推荐里已被选中的 → 退场（往下归位淡出）
+      oldCards.forEach(c => {
+        if(c.classList.contains("sel")){
+          c.classList.add("pv-rec-leave");
+        } else if(oldByName[c.dataset.name]){
+          // 不在新推荐里的旧卡：淡出
+          // (只处理被选中的，其余等新推荐替换时自然消失)
+        }
+      });
+      // 3) 等待 180ms 让退场动画播完，再清旧卡 + 插新卡
+      await new Promise(res => setTimeout(res, 180));
+      if(!PV.llmOn) return;
+      // 清掉所有旧推荐卡（含退场中的）
+      [...grid.querySelectorAll(".pv-tag.pv-rec")].forEach(c => c.remove());
+      // 新推荐：从底部浮上来插到最前（逆序 insertBefore 保持顺序）
+      // 推荐区标题条显示
+      const hd = $("pvRecHd");
+      if(hd){
+        hd.hidden = !newRecs.length;
+        if($("pvRecSub")) $("pvRecSub").textContent = `· ${newRecs.length} 个`;
+      }
+      const recItems = newRecs.map(x => ({
+        name: x.name, zh: x.zh || "", cat: "", sub: "", post_count: x.post_count || 0,
+        src: "llm", rec: true, why: x.why || ""
+      }));
+      for(let k = recItems.length - 1; k >= 0; k--){
+        renderPvTags([recItems[k]], true);
+      }
+      // 给新推荐卡添加入场动画 class（CSS 动画从下浮上）
+      const newCards = [...grid.querySelectorAll(".pv-tag.pv-rec")];
+      newCards.forEach((c, i) => {
+        c.style.animationDelay = (i * 18) + "ms";
+      });
+      PV.recs = newRecs;
+      // 记入最近 3 轮历史（3 轮内不重复）
+      PV.recHistory.push(newRecs.map(x => x.name));
+      while(PV.recHistory.length > 3) PV.recHistory.shift();
+    }
+    // 一轮完成（定时器继续）
+  }catch(e){}
+  finally{ PV.llmBusy = false; }
+}
+
+/** 加到负向草稿 */
+
+// ══════════════════════════════════════════════════════════════
+// 用户自定义：大类 / 子类 / tag / 提示词库
+// ══════════════════════════════════════════════════════════════
+
+/** 通用小弹窗。fields: [{id,label,type:'text'|'textarea'|'select', options:[...], value, placeholder}] */
+
+/** 居中确认弹窗（替代原生 confirm）。返回 Promise<boolean> */
+function pvConfirm(msg, okText){
+  return new Promise(resolve=>{
+    const ov = $("pvConfirmOverlay"); if(!ov){ resolve(window.confirm(msg)); return; }
+    $("pvConfirmMsg").textContent = msg || "";
+    $("pvConfirmOK").textContent = okText || "确定";
+    ov.hidden = false;
+    const done = (v)=>{ ov.hidden = true; resolve(v); };
+    $("pvConfirmOK").onclick = ()=>done(true);
+    $("pvConfirmCancel").onclick = ()=>done(false);
+    ov.onclick = (e)=>{ if(e.target === ov) done(false); };
+  });
+}
+
+function pvDlg(title, fields){
+  return new Promise(resolve=>{
+    const ov = $("pvDlgOverlay"); if(!ov) return resolve(null);
+    $("pvDlgTitle").textContent = title;
+    const body = $("pvDlgBody");
+    body.innerHTML = "";
+    fields.forEach(f=>{
+      const w = document.createElement("div"); w.className = "pv-field";
+      const lb = document.createElement("label"); lb.textContent = f.label || ""; w.appendChild(lb);
+      let el;
+      if(f.type === "select"){
+        el = document.createElement("select");
+        (f.options || []).forEach(o=>{
+          const op = document.createElement("option");
+          op.value = o.value, op.textContent = o.label;
+          el.appendChild(op);
+        });
+        if(f.value) el.value = f.value;
+      } else {
+        el = document.createElement(f.type === "textarea" ? "textarea" : "input");
+        if(f.type !== "textarea") el.type = "text";
+        if(f.value) el.value = f.value;
+        if(f.placeholder) el.placeholder = f.placeholder;
+      }
+      el.id = "dlg_" + f.id;
+      w.appendChild(el); body.appendChild(w);
+    });
+    ov.hidden = false;
+    const close = (val)=>{ ov.hidden = true; resolve(val); };
+    const collect = ()=>{
+      const out = {};
+      fields.forEach(f=>{ const el = $("dlg_" + f.id); out[f.id] = el ? el.value.trim() : ""; });
+      return out;
+    };
+    $("pvDlgOK").onclick = ()=>close(collect());
+    $("pvDlgCancel").onclick = ()=>close(null);
+    $("pvDlgX").onclick = ()=>close(null);
+    ov.onclick = (e)=>{ if(e.target === ov) close(null); };
+    const first = body.querySelector("input,textarea,select"); if(first) first.focus();
+  });
+}
+
+/** 新建大类 */
+async function pvAskNewCat(){
+  const v = await pvDlg("新建大类", [{id:"name", label:"大类名称", placeholder:"例如：我的人设"}]);
+  if(!v || !v.name) return;
+  const r = await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add", name:v.name, parent:""})});
+  if(!r.ok) return showToast(r.error || "新建失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  showToast("已新建大类：" + v.name);
+}
+
+/** 新建子类（挂到当前分类 / 或选） */
+async function pvAskNewGroup(){
+  const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+  if(!nodes.length) return showToast("先新建一个大类");
+  const opts = nodes.map(n => ({value:n.id, label:(nodePath(nodes, n.id))}));
+  const curId = (PV.cat || "").replace(/^user:/, "");
+  const v = await pvDlg("新建子类", [
+    {id:"parent", label:"父节点", type:"select", options:opts,
+     value: opts.some(o=>o.value===curId) ? curId : opts[0].value},
+    {id:"name", label:"子类名称", placeholder:"例如：发色"},
+  ]);
+  if(!v || !v.name) return;
+  const r = await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add", name:v.name, parent:v.parent})});
+  if(!r.ok) return showToast(r.error || "新建失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  showToast("已新建子类：" + v.name);
+}
+
+/** 节点全路径名（a / b / c） */
+function nodePath(nodes, id){
+  const byId = {}; nodes.forEach(n => byId[n.id] = n);
+  const parts = []; let cur = id; let guard = 0;
+  while(cur && byId[cur] && guard++ < 50){
+    parts.unshift(byId[cur].name || "");
+    cur = byId[cur].parent || "";
+  }
+  return parts.join(" / ") || id;
+}
+
+/** 添加 tag（可指定 cat/group） */
+async function pvAskNewTag(){
+  const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+  const opts = [{value:"", label:"（顶层 / 无分类）"}]
+    .concat(nodes.map(n => ({value:n.id, label:nodePath(nodes, n.id)})));
+  const curId = (PV.cat || "").replace(/^user:/, "");
+  const v = await pvDlg("添加 tag", [
+    {id:"name", label:"英文 tag（可单个或一长串）", placeholder:"例如：white_hair, blue_eyes"},
+    {id:"zh", label:"中文名（可留空）", placeholder:"例如：白发蓝眼"},
+    {id:"parent", label:"挂到哪个节点", type:"select", options:opts,
+     value: opts.some(o=>o.value===curId) ? curId : ""},
+  ]);
+  if(!v || !v.name) return;
+  const r = await api("/api/prompt/user/tag", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add", name:v.name, zh:v.zh, parent:v.parent})});
+  if(!r.ok) return showToast(r.error || "添加失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  await pvLoadTags(true);
+  showToast("已添加 tag：" + v.name);
+}
+
+/** 新建提示词（存进提示词库） */
+async function pvAskNewPrompt(){
+  const v = await pvDlg("新建自定义提示词", [
+    {id:"title", label:"标题（留空由 AI 自动命名）", placeholder:"例如：日常人像"},
+    {id:"text", label:"提示词内容（可多行）", type:"textarea", placeholder:"粘贴完整提示词…"},
+  ]);
+  if(!v || !v.text) return;
+  const _parent = (PV.cat && PV.cat.indexOf("user:") === 0) ? PV.cat.slice(5) : "";
+  const r = await api("/api/prompt/user/prompt", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"add", title:v.title || "", text:v.text, parent:_parent})});
+  if(!r.ok) return showToast(r.error || "保存失败");
+  PV.userCustom = r.custom;
+  pvRenderPromptCards();
+  pvRenderTreeAdds();
+  showToast("已保存提示词");
+}
+
+/** 保存后只刷新树里的提示词计数（不重绘树避免闪） */
+function pvRenderTreeAdds(){
+  // 提示词不计入类（类 = tag 数）；仅重绘树计数即可
+  try{ renderPvTree(); }catch(e){}
+}
+
+/** 删除自定义大类 */
+async function pvDelCat(name){
+  if(!await pvConfirm(`删除自定义大类「${name}」？\n（会连同里面的子类和 tag 一起删掉）`)) return;
+  const r = await api("/api/prompt/user/cat", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"del", name})});
+  if(!r.ok) return showToast(r.error || "删除失败");
+  PV.userCustom = r.custom;
+  if(PV.cat === name){ PV.cat = ""; PV.group = ""; }
+  await pvReloadTree();
+  await pvLoadTags(true);
+  showToast("已删除：" + name);
+}
+
+/** 删除自定义子类 */
+async function pvDelGroup(cat, group){
+  if(!await pvConfirm(`删除子类「${group}」？`)) return;
+  const r = await api("/api/prompt/user/group", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"del", cat, group})});
+  if(!r.ok) return showToast(r.error || "删除失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  await pvLoadTags(true);
+}
+
+/** 删除自定义 tag */
+async function pvDelTag(name){
+  if(!await pvConfirm(`删除自定义 tag「${name}」？`)) return;
+  const r = await api("/api/prompt/user/tag", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"del", name})});
+  if(!r.ok) return showToast(r.error || "删除失败");
+  PV.userCustom = r.custom;
+  await pvReloadTree();
+  await pvLoadTags(true);
+}
+
+/** 重新拉分类树 */
+async function pvReloadTree(){
+  try{
+    PV.tree = await api("/api/prompt/categories");
+    renderPvTree();
+  }catch(e){}
+  try{
+    const uc = await api("/api/prompt/user/custom");
+    if(uc && uc.ok) PV.userCustom = uc.data;
+  }catch(e){}
+}
+
+/** 打开/渲染提示词库面板 */
+/** 右键收藏/取消收藏 tag（存 user_custom.favs） */
+async function pvToggleFav(name){
+  try{
+    const r = await api("/api/prompt/user/fav", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name})});
+    if(!r || !r.ok) return showToast(r && r.error || "收藏失败");
+    PV.userCustom = r.custom || PV.userCustom;
+    const on = !!r.fav_on;
+    // 更新卡片星标
+    document.querySelectorAll(`#pvGrid .pv-tag[data-name="${CSS.escape(name)}"]`).forEach(c=>{
+      c.classList.toggle("pv-fav", on);
+      let st = c.querySelector(".pv-star");
+      if(on){
+        if(!st){ st = document.createElement("span"); st.className = "pv-star"; st.textContent = "★"; c.appendChild(st); }
+        st.title = "已收藏（右键取消）";
+      } else if(st){ st.remove(); }
+    });
+    showToast((on ? "★ 已收藏：" : "已取消收藏：") + name);
+    // 若正停在 ★ 收藏 分类，刷新列表
+    if(PV.cat === "★ 收藏"){ pvLoadTags(true); }
+    // 更新树的收藏计数
+    updateFavCount();
+  }catch(e){ showToast("收藏失败"); }
+}
+
+/** 更新树里 ★ 收藏 分类的计数 */
+function updateFavCount(){
+  const n = (PV.userCustom && PV.userCustom.favs || []).length;
+  document.querySelectorAll('#pvTree > details > summary').forEach(sm=>{
+    if(sm.dataset.cat === "★ 收藏"){
+      const c = sm.querySelector(".pv-cnt");
+      if(c) c.textContent = n;
+    }
+  });
+}
+
+function pvPickNeg(name){
+  const arr = PV.draftNeg.split(",").map(x=>x.trim()).filter(Boolean);
+  const i = arr.indexOf(name);
+  if(i >= 0) arr.splice(i, 1); else arr.push(name);
+  PV.draftNeg = arr.join(", ");
+  const el = $("pvNeg"); if(el) el.value = PV.draftNeg;
+  pvSaveDraft(); pvRenderDraftCount();
+  showToast(`负向 ${i >= 0 ? "移除" : "加入"}：${name}`);
+}
+
+function pvPick(name){
+  // 推荐卡被选中后：标记 done（归位成普通卡片）
+  document.querySelectorAll(`#pvGrid .pv-tag.pv-rec[data-name="${CSS.escape(name)}"]`).forEach(c => {
+    c.classList.toggle("pv-rec-done", !c.classList.contains("sel"));
+  });
+  // 插入草稿（正向）：若已存在则移除
+  const arr = PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean);
+  const i = arr.indexOf(name);
+  if(i >= 0){ arr.splice(i, 1); }
+  else{
+    // 互斥组：同组里已有的其它成员先移除
+    let replaced = null;
+    for(const grp of PV_EXCLUSIVE){
+      if(grp.includes(name)){
+        for(const other of grp){
+          if(other !== name){
+            const oi = arr.indexOf(other);
+            if(oi >= 0){ arr.splice(oi, 1); replaced = other; }
+          }
+        }
+        break;
+      }
+    }
+    arr.push(name);
+    if(replaced) showToast(`已替换：${replaced} → ${name}`);
+  }
+  PV.draftPos = arr.join(", ");
+  $("pvPos").value = PV.draftPos;
+  pvSaveDraft(); pvRenderDraftCount();
+  document.querySelectorAll(`.pv-tag[data-name="${CSS.escape(name)}"]`).forEach(el=>{
+    el.classList.toggle("sel", arr.includes(name));
+    if(el.classList.contains("pv-rec")) el.classList.toggle("pv-rec-done", arr.includes(name));
+  });
+}
+// 事件绑定
+window.addEventListener("DOMContentLoaded", ()=>{
+  const sb = $("pvSearchBtn"); if(sb) sb.onclick = ()=>{ PV.q = $("pvSearch").value.trim(); PV.page = 1; pvLoadTags(true); };
+  const exEl = $("pvExtra"); if(exEl) exEl.oninput = ()=>{ PV.extraReq = exEl.value; pvSaveDraft(); };
+  const chk = $("pvHasImg"); if(chk) chk.onchange = ()=>{ PV.hasImg = chk.checked; PV.page = 1; pvLoadTags(true); };
+  // 扩写（MOSS）：把草稿 tag 串 → 英文散文提示词
+  // 全类扩写：遍历各大类按配额挑 tag
+  const expDBtn = $("pvExpandDBtn"); if(expDBtn) expDBtn.onclick = async ()=>{
+    if(!PV.draftPos.trim()){ showToast("草稿为空，先选几个 tag"); return; }
+    if(expDBtn.disabled) return;
+    expDBtn.disabled = true; expDBtn.textContent = "全类扩写中…";
+    try{
+      const r = await api("/api/llm/expand_detailed", {method:"POST", body:JSON.stringify({
+        selected: PV.draftPos, negative: PV.draftNeg,
+        extra_requirement: PV.extraReq || ""
+      })});
+      if(!r.ok){ showToast(r.error || "全类扩写失败"); return; }
+      pvRenderDetailed(r.sections || []);
+      const ov = $("pvDetailedOverlay"); if(ov) ov.hidden = false;
+      // 两步：胜出的 tag 也放进 MOSS 散文结果（扩写面板）
+      if(r.prompt){
+        const box = $("pvExpandBox"); if(box) box.hidden = false;
+        const o = $("pvExpandOut"); if(o) o.value = r.prompt || "";
+        const n = $("pvExpandNeg"); if(n) n.value = r.negative || "";
+        PV.expandedPrompt = r.prompt || "";
+        PV.expandedNeg = r.negative || "";
+      }
+      if(r.missing && r.missing.length) showToast(`全类扩写完成（仍缺 ${r.missing.length} 个 tag）`);
+      else showToast(r.prompt ? "全类扩写完成（已生成 MOSS 散文）" : "全类扩写完成");
+    }catch(e){ showToast("全类扩写失败"); }
+    finally{ expDBtn.disabled = false; expDBtn.textContent = "全类扩写"; }
+  };
+  // 渲染全类扩写结果（按类分组；点 tag 切换进草稿）
+  function pvRenderDetailed(sections){
+    const box = $("pvDetailedList"); if(!box) return;
+    box.innerHTML = "";
+    const selSet = new Set(PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean));
+    sections.forEach(sec=>{
+      if(!sec.items || !sec.items.length) return;
+      const blk = document.createElement("div"); blk.className = "pd-block";
+      const hd = document.createElement("div"); hd.className = "pd-cat";
+      hd.textContent = `${sec.cat}（${sec.items.length}）`;
+      blk.appendChild(hd);
+      const row = document.createElement("div"); row.className = "pd-row";
+      sec.items.forEach(it=>{
+        const b = document.createElement("span");
+        b.className = "pd-tag" + (selSet.has(it.name) ? " sel" : "");
+        b.dataset.name = it.name;
+        b.title = it.why || "";
+        b.innerHTML = `${esc(pvTagMain(it))}<span class="pd-zh">${it.zh && LANG !== "en" ? esc(it.name) : ""}</span>`;
+        b.onclick = ()=>{ pvPick(it.name); b.classList.toggle("sel", PV.draftPos.split(",").map(x=>x.trim()).includes(it.name)); };
+        row.appendChild(b);
+      });
+      blk.appendChild(row); box.appendChild(blk);
+    });
+    if(!sections.some(x=>x.items && x.items.length)) box.textContent = "没有结果";
+    const total = sections.reduce((a, sc) => a + (sc.items ? sc.items.length : 0), 0);
+    const sub = $("pdSub"); if(sub) sub.textContent = `共 ${sections.length} 类 · ${total} 个 tag · 点一下加入/移出草稿`;
+    PV.detailedFlat = sections.flatMap(sc => (sc.items || []).map(x => x.name));
+  }
+  // 浮层按钮
+  const pdClose = $("pdClose"); if(pdClose) pdClose.onclick = ()=>{ const o=$("pvDetailedOverlay"); if(o) o.hidden=true; };
+  const pdClose2 = $("pdClose2"); if(pdClose2) pdClose2.onclick = ()=>{ const o=$("pvDetailedOverlay"); if(o) o.hidden=true; };
+  const pdApplyAll = $("pdApplyAll"); if(pdApplyAll) pdApplyAll.onclick = ()=>{
+    const all = PV.detailedFlat || [];
+    const cur = PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean);
+    let added = 0;
+    for(const n of all){ if(!cur.includes(n)){ cur.push(n); added++; } }
+    PV.draftPos = cur.join(", "); $("pvPos").value = PV.draftPos;
+    pvSaveDraft(); pvRenderDraftCount();
+    document.querySelectorAll("#pvDetailedList .pd-tag").forEach(t => t.classList.add("sel"));
+    showToast(`已加入草稿 ${added} 个`);
+  };
+  const expBtn = $("pvExpandBtn"); if(expBtn) expBtn.onclick = async ()=>{
+    if(!PV.draftPos.trim()){ showToast("草稿为空"); return; }
+    if(expBtn.disabled) return;
+    expBtn.disabled = true; expBtn.textContent = "扩写中…";
+    try{
+      const r = await api("/api/llm/expand", {method:"POST", body:JSON.stringify({
+        tags: PV.draftPos, negative: PV.draftNeg, extra: PV.extraReq || ""
+      })});
+      if(!r.ok){ showToast(r.error || "扩写失败"); return; }
+      const box = $("pvExpandBox");
+      if(box) box.hidden = false;
+      const out = $("pvExpandOut"); if(out) out.value = r.prompt || "";
+      const negOut = $("pvExpandNeg"); if(negOut) negOut.value = r.negative || "";
+      PV.expandedPrompt = r.prompt || "";
+      PV.expandedNeg = r.negative || "";
+      if(r.missing && r.missing.length) showToast(`扩写完成（仍缺 ${r.missing.length} 个 tag：${r.missing.slice(0,5).join(", ")}）`);
+      else showToast("扩写完成");
+    }catch(e){ showToast("扩写失败"); }
+    finally{ expBtn.disabled = false; expBtn.textContent = "扩写"; }
+  };
+  const expClose = $("pvExpandClose"); if(expClose) expClose.onclick = ()=>{ const b=$("pvExpandBox"); if(b) b.hidden=true; };
+  const expOut = $("pvExpandOut");
+  if(expOut) expOut.oninput = ()=>{ PV.expandedPrompt = expOut.value; };
+  const expCopy = $("pvExpandCopy"); if(expCopy) expCopy.onclick = ()=>{
+    const t = $("pvExpandOut") ? $("pvExpandOut").value : (PV.expandedPrompt || "");
+    if(t) navigator.clipboard.writeText(t).then(()=>showToast("已复制"));
+  };
+  // DeepSeek 推荐开关（开：每 5 秒自动推荐；关：停掉）
+  const llmBtn = $("pvLlmBtn");
+  if(llmBtn){
+    llmBtn.onclick = ()=>{ PV.llmOn ? pvLlmStop() : pvLlmStart(); };
+  }
+  const pos = $("pvPos"); if(pos) pos.oninput = ()=>{ PV.draftPos = pos.value; pvSaveDraft(); pvRenderDraftCount(); };
+  const neg = $("pvNeg"); if(neg) neg.oninput = ()=>{ PV.draftNeg = neg.value; pvSaveDraft(); pvRenderDraftCount(); };
+  const cp = $("pvCopyPos"); if(cp) cp.onclick = ()=>{ navigator.clipboard.writeText(PV.draftPos); showToast("已复制正向"); };
+  const cn = $("pvCopyNeg"); if(cn) cn.onclick = ()=>{ navigator.clipboard.writeText(PV.draftNeg); showToast("已复制负向"); };
+  const cl = $("pvClearDraft"); if(cl) cl.onclick = ()=>{ PV.draftPos = ""; PV.draftNeg = ""; PV.extraReq = ""; pos.value = ""; neg.value = ""; if($("pvExtra")) $("pvExtra").value = ""; pvSaveDraft(); pvRenderDraftCount(); };
+});
+
 </script>
+
+<!-- 通用小弹窗（输入用） -->
+
+<!-- API 配置弹窗（多供应商 / 中转站 / 思考强度） -->
+<div class="pd-overlay" id="llmCfgOverlay" hidden>
+  <div class="pd-sheet" style="width:min(560px,92vw)">
+    <div class="pd-head"><b data-i18n="apiCfgTitle">API 配置</b><span class="pd-sub"></span><button class="pd-x" id="llmCfgX">✕</button></div>
+    <div class="pd-body" style="display:flex; flex-direction:column; gap:10px">
+      <div class="pv-field">
+        <label data-i18n="apiCfgProvider">供应商</label>
+        <select id="llmCfgProvider">
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="qwen">通义千问（阿里云百炼 / DashScope）</option>
+          <option value="zhipu">智谱 GLM</option>
+          <option value="moonshot">Kimi（Moonshot）</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="custom">中转站 / 自定义（OpenAI 兼容）</option>
+        </select>
+      </div>
+      <div class="pv-field">
+        <label data-i18n="apiCfgBaseUrl">Base URL</label>
+        <input id="llmCfgBaseUrl" type="text" placeholder="https://api.openai.com/v1" spellcheck="false">
+      </div>
+      <div class="pv-field">
+        <label data-i18n="apiCfgModel">模型</label>
+        <input id="llmCfgModel" type="text" placeholder="gpt-5 / claude-sonnet-5 / gemini-2.5-flash / deepseek-chat …" list="llmCfgModelList" spellcheck="false">
+        <datalist id="llmCfgModelList"></datalist>
+      </div>
+      <div class="pv-field">
+        <label data-i18n="apiCfgKey">API Key</label>
+        <input id="llmCfgKey" type="password" placeholder="sk-..." spellcheck="false">
+      </div>
+      <div class="pv-field">
+        <label data-i18n="apiCfgReasoning">思考强度</label>
+        <select id="llmCfgReasoning">
+          <option value="off">off（默认，关闭思考）</option>
+          <option value="low">low</option>
+          <option value="medium">medium</option>
+          <option value="high">high</option>
+          <option value="default">default（不发送思考参数）</option>
+        </select>
+      </div>
+      <div class="pv-field" style="font-size:11.5px; color:var(--dim)">
+        <span data-i18n="apiCfgHint">不同供应商的「关闭思考」参数不一样（OpenAI: reasoning_effort=none；DeepSeek/智谱: thinking.type=disabled；通义: enable_thinking=false；Gemini: thinkingBudget=0；Anthropic: thinking.type=disabled），程序会自动换算。中转站一般按 OpenAI 兼容处理。</span>
+      </div>
+    </div>
+    <div class="pv-dlg-foot">
+      <button class="iconbtn" id="llmCfgSave" style="background:var(--accent); border-color:var(--accent); color:#fff">保存</button>
+      <button class="iconbtn" id="llmCfgCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="pd-overlay" id="pvDlgOverlay" hidden>
+  <div class="pd-sheet pv-dlg">
+    <div class="pd-head"><b id="pvDlgTitle">新建</b><span class="pd-sub"></span><button class="pd-x" id="pvDlgX">✕</button></div>
+    <div class="pd-body" id="pvDlgBody"></div>
+    <div class="pv-dlg-foot">
+      <button class="iconbtn" id="pvDlgOK">确定</button>
+      <button class="iconbtn" id="pvDlgCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 居中确认弹窗（替代原生 confirm） -->
+<div class="pd-overlay" id="pvConfirmOverlay" hidden>
+  <div class="pd-sheet pv-confirm-sheet">
+    <div class="pv-confirm-body">
+      <div class="pv-confirm-ico">!</div>
+      <div class="pv-confirm-msg" id="pvConfirmMsg"></div>
+    </div>
+    <div class="pv-dlg-foot">
+      <button class="iconbtn" id="pvConfirmCancel">取消</button>
+      <button class="iconbtn pv-confirm-ok" id="pvConfirmOK">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 全类扩写结果浮层 -->
+<div class="pd-overlay" id="pvDetailedOverlay" hidden>
+  <div class="pd-sheet">
+    <div class="pd-head">
+      <b>全类扩写 · 按分类挑选</b>
+      <span class="pd-sub" id="pdSub"></span>
+      <button class="pd-x" id="pdClose">✕</button>
+    </div>
+    <div class="pd-body" id="pvDetailedList"></div>
+    <div class="pd-foot">
+      <button class="iconbtn" id="pdApplyAll" style="background:var(--accent); color:#fff; border-color:var(--accent)">全部加入草稿</button>
+      <button class="iconbtn" id="pdClose2">关闭</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

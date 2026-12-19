@@ -107,12 +107,12 @@
       告诉图库去哪里找图片。配置存在本软件目录下的 <code>config.json</code>，以后可随时修改。
     </p>
 
-    <label>ComfyUI 输出目录 <span class="req">*</span></label>
+    <label>ComfyUI 根目录 <span class="req">*</span></label>
     <div class="row">
-      <input id="c" placeholder="…\ComfyUI\output" autocomplete="off" spellcheck="false">
+      <input id="c" placeholder="…\ComfyUI（含 output 的那一层）" autocomplete="off" spellcheck="false">
       <button class="pick" data-pick="c">浏览…</button>
     </div>
-    <div class="hint" id="hc">ComfyUI 出图存放的地方</div>
+    <div class="hint" id="hc">选 ComfyUI 安装根目录（里面有 output 文件夹的那一层）</div>
 
     <label>SD WebUI 根目录 <span class="opt">（可选）</span></label>
     <div class="row">
@@ -340,7 +340,7 @@ $("save").addEventListener("click", async () => {
       return;
     }
   } else {
-    await api("save_dirs", { comfy_output: c, webui_root: w, data_dir: d });
+    await api("save_dirs", { comfy_root: c, webui_root: w, data_dir: d });
   }
 
   $("busyText").textContent = "正在启动图库…";
@@ -360,11 +360,78 @@ $("save").addEventListener("click", async () => {
       CFG = await (await fetch("/gallery4comfyui/api/config")).json();
     }
   } catch (e) { CFG = {}; }
-  $("c").value = CFG.comfy_output || "";
+  $("c").value = CFG.comfy_root || CFG.comfy_output || "";
   $("w").value = CFG.webui_root || "";
   $("d").value = CFG.data_dir || "";
   if ($("c").value) check("c");
   if ($("w").value) check("w");
+})();
+</script>
+
+<script>
+// ---------- 最小 i18n：与主程序共用语言设置 ----------
+(function(){
+  var LANG = "zh";
+  try { LANG = localStorage.getItem("gallery4comfyui-lang") || "zh"; } catch(e){}
+  if (LANG !== "en") return;   // 中文模式：原样
+  var EN = {
+    "图库 Gallery — 设置": "Gallery — Setup",
+    "🗂 图库 Gallery — 目录设置": "🗂 Gallery — Directory Setup",
+    "告诉图库去哪里找图片。配置存在本软件目录下的 <code>config.json</code>，以后可随时修改。": "Tell the gallery where to find images. Settings are saved in <code>config.json</code> in this app folder; you can change them later.",
+    "配置完成": "Setup complete",
+    "图库正在启动…": "Starting the gallery…",
+    "正在准备…": "Preparing…",
+    "选择盘符": "Select a drive",
+    "选择文件夹": "Select a folder",
+    "↑ 上级": "↑ Up",
+    "＋ 新建文件夹": "＋ New folder",
+    "选择此目录": "Use this folder",
+    "留空即可": "Leave empty",
+    "（空）": "(empty)",
+    "含 outputs": "has outputs",
+    "含 models": "has models",
+    "浏览…": "Browse…",
+    "开始使用": "Start",
+    "ComfyUI 根目录": "ComfyUI root folder",
+    "SD WebUI 根目录": "SD WebUI root folder",
+    "画师库数据目录": "Artist library data folder",
+    "（可选）": "(optional)",
+    "选 ComfyUI 安装根目录（里面有 output 文件夹的那一层）": "Pick the ComfyUI root (the folder that contains output/)",
+    "不填就只看 ComfyUI 的图": "Leave empty to only show ComfyUI images",
+    "装了画师库数据的话，指向那份 data 目录": "If you have the artist library data, point to its data folder",
+    "…\\ComfyUI（含 output 的那一层）": "…\\ComfyUI (the folder that contains output)",
+    "请先选择 ComfyUI 输出目录": "Please choose the ComfyUI output folder first",
+    "正在保存配置…": "Saving configuration…",
+    "正在启动图库…": "Starting the gallery…",
+    "保存失败": "Save failed"
+  };
+  function tr(s){
+    if(!s) return s;
+    var k = s.trim();
+    if(EN[k] !== undefined) return s.replace(k, EN[k]);
+    return s;
+  }
+  function walk(){
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), n;
+    while(n = w.nextNode()){
+      var v = n.nodeValue;
+      if(v && /[\u4e00-\u9fff]/.test(v)){
+        var t = tr(v);
+        if(t !== v) n.nodeValue = t;
+      }
+    }
+    document.querySelectorAll("[placeholder],[title]").forEach(function(el){
+      ["placeholder","title"].forEach(function(a){
+        var v = el.getAttribute(a);
+        if(v && /[\u4e00-\u9fff]/.test(v)){
+          var t = tr(v);
+          if(t !== v) el.setAttribute(a, t);
+        }
+      });
+    });
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", walk);
+  else walk();
 })();
 </script>
 </body>

@@ -1,7 +1,7 @@
 # Gallery4ComfyUI
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.3.16-3b6ef5">
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.4.0-3b6ef5">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-0.3x+-blueviolet">
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-orange">
@@ -12,9 +12,11 @@
 
 浏览、搜索、筛选、收藏、打包，全部在一个界面里完成。
 
+[中文](#中文) | [English](#english)
+
 <br>
 
-![主界面](docs/main.jpg)
+![主界面](docs/screenshots/01_comfyui_en.jpg)
 
 <br>
 
@@ -50,7 +52,10 @@
 | 画师库 | 内置 Danbooru 48,531 位画师，五维筛选 + 关键词搜索 |
 | 打包 | 按 LoRA 分组 / 打包选中 / 打包全部结果 |
 | 统计 | 各来源的模型分布（按出图数量降序） |
-| 外观 | 浅色/深色主题、网格密度三档、中英双语 |
+| 提示词 | Danbooru 20 万 tag + 中文、分类树、自定义分类/提示词、草稿、AI 推荐/扩写 |
+| 画师格式 | Anima `@画师名`（默认）/ Illustrious / NoobAI / NAI `artist:画师名`，全界面统一 |
+| AI | 多供应商 API 配置（OpenAI / Anthropic / Gemini / DeepSeek / 通义 / 智谱 / Kimi / OpenRouter / 中转站），思考强度默认 off |
+| 外观 | 浅色/深色主题、网格密度三档、中英双语（English / 中文） |
 | 幻灯片 | 四种播放模式、11 种转场（**附加功能**，见文末） |
 
 <br>
@@ -96,7 +101,7 @@
 
 点搜索框旁的「**高级**」进入全屏高级搜索面板。
 
-![高级搜索](docs/advanced-search.jpg)
+![高级搜索](docs/screenshots/10_advanced_search_en.jpg)
 
 <br>
 
@@ -137,8 +142,6 @@
 
 ## 收藏夹
 
-![收藏夹](docs/favorites.jpg)
-
 <br>
 
 **加入收藏**的方式：
@@ -164,7 +167,7 @@
 
 ## 灯箱
 
-![灯箱](docs/lightbox.jpg)
+![灯箱](docs/screenshots/07_lightbox_en.jpg)
 
 <br>
 
@@ -274,6 +277,73 @@
 
 <br>
 
+## 提示词工作台
+
+「**提示词**」标签页是完整的 Danbooru tag 工作台：
+
+| 部分 | 说明 |
+|---|---|
+| **分类树** | 左侧：官方大类 / 组 / 子组，文件夹式展开；自定义分类可无限层级、拖动排序、改名、新建 |
+| **标签网格** | 中间：tag 卡片（英文 tag、中文名、热度），点一下加入草稿；「＋ 新建提示词」卡片用于新建自定义提示词 |
+| **草稿** | 右侧：正向 / 负向 / 额外要求；复制、清空；自动保存 |
+| **搜索** | 按 tag 名 / 中文搜索；「只看有图」可显示本地有图的 tag 并配缩略图；历史 tag 按使用次数 |
+| **AI 推荐** | 按草稿推荐相关 tag（可选）；自动 3 轮去重；数量不足自动补足并本地兜底 |
+| **AI 扩写** | 草稿 → MOSS-Image 自然语言提示词；「全类扩写」遍历各类按配额挑 tag |
+
+![提示词工作台](docs/screenshots/02_prompt_workbench_en.jpg)
+
+<br>
+
+## AI 推荐与 API 配置
+
+在**设置 → API 配置…** 里配置一个 LLM 供应商（可选）：
+
+| 供应商 | 默认 Base URL |
+|---|---|
+| OpenAI | `https://api.openai.com/v1` |
+| Anthropic (Claude) | `https://api.anthropic.com` |
+| Google Gemini | `https://generativelanguage.googleapis.com` |
+| DeepSeek | `https://api.deepseek.com/v1` |
+| 通义千问（阿里云百炼） | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4` |
+| Kimi（Moonshot） | `https://api.moonshot.cn/v1` |
+| OpenRouter | `https://openrouter.ai/api/v1` |
+| 中转站 / 自定义（OpenAI 兼容） | 自行填写 Base URL |
+
+**思考强度**默认 `off`。各家的「关闭思考」参数不同，程序自动换算：
+
+| 供应商 | 关闭思考（off） | 开启（low / medium / high） |
+|---|---|---|
+| OpenAI | `reasoning_effort: "none"` | `reasoning_effort` |
+| DeepSeek | `thinking: {"type":"disabled"}` | `thinking: enabled` + `reasoning_effort` |
+| 通义千问 | `enable_thinking: false` | `enable_thinking: true` |
+| 智谱 GLM | `thinking: {"type":"disabled"}` | `thinking: enabled` + `reasoning_effort` |
+| Gemini | `thinkingConfig.thinkingBudget = 0` | 默认（思考预算） |
+| Anthropic | `thinking: {"type":"disabled"}` | `thinking: enabled` |
+| OpenRouter | `reasoning: {"enabled": false}` | `reasoning: {"effort": ...}` |
+| 自定义 / 中转站 | `reasoning_effort: "off"` | `reasoning_effort` |
+
+> 模型/中转站若拒绝思考参数（HTTP 400/422），会自动去掉该参数重试一次。
+
+![API 配置](docs/screenshots/06_api_config_en.jpg)
+
+<br>
+
+## 画师串格式
+
+「设置 → **画师串格式**」决定画师 tag 在所有地方（显示 / 复制 / 画师串 / 画师卡片）的样子：
+
+| 格式 | 示例 |
+|---|---|
+| **Anima（默认）** | `@fujita kakuji`（下划线转空格） |
+| Illustrious | `artist:fujita_kakuji` |
+| NoobAI | `artist:fujita_kakuji` |
+| NAI | `artist:fujita_kakuji` |
+
+**画师识别**：提示词里的 `@画师名` 与 `artist:画师名` 都会识别，且视为**同一个人**（不会重复统计）。
+
+<br>
+
 ## 打包导出
 
 三种打包方式：
@@ -296,9 +366,9 @@
 
 <br>
 
-## 外观与语言
+## 设置与外观
 
-![深色主题](docs/dark-theme.jpg)
+![设置](docs/screenshots/05_settings_en.jpg)
 
 <br>
 
@@ -306,7 +376,7 @@
 |---|---|
 | **主题** | 浅色 / 深色一键切换 |
 | **网格密度** | 小 / 中 / 大三档，按屏幕大小选 |
-| **语言** | 中文 / English 实时切换，无需刷新 |
+| **语言** | 中文 / English 实时切换，无需刷新；首次启动跟随系统语言 |
 
 <br>
 
@@ -366,7 +436,8 @@
 |---|---|
 | `userdata/index/*.json` | 索引缓存（增量：只重读变化的文件，二次打开秒开） |
 | `userdata/thumbs/` | 缩略图缓存 |
-| `userdata/settings.json` | 设置（目录配置） |
+| `userdata/settings.json` | 设置（目录配置、AI 供应商/模型/Key/思考强度） |
+| `userdata/prompt_tags/` | 提示词 tag 库（Danbooru 20 万 tag + 中文） |
 | `userdata/favorites.json` | 收藏夹 |
 | `config.json` | 路径配置（仅独立版，在软件根目录） |
 
@@ -480,6 +551,61 @@
 见 [CHANGELOG.md](CHANGELOG.md)
 
 <br>
+
+## 致谢
+
+- **WeiLin** —— 部分提示词与画师库数据（`userdata/prompt_tags`、画师库数据）由 WeiLin 整理提供，非常感谢！
+- Danbooru tag 数据库与画师公开数据
+- ComfyUI 与 SD WebUI 社区
+
+<br>
+
+---
+
+<br>
+
+# English
+
+A fast local gallery + prompt workbench for **ComfyUI** (and optional SD WebUI) outputs. Windows desktop app (PyWebView / WebView2 / Python).
+
+## Features
+
+- **Sources**: ComfyUI output / SD WebUI outputs / videos / artists / artist DB / favorites
+- **Search & filters**: filename + positive/negative prompts, model, LoRA, sampler, steps, CFG, size, artist count; sort & grid density; paging
+- **Favorites**: multiple folders, drag to folder, marquee multi-select, batch pack
+- **Lightbox**: keyboard nav, copy prompt/image, download, PNG metadata, open location, fullscreen
+- **Artists**: artist cards with cover, weight bar, artist chains; **Artists DB** (Danbooru 48k artists) with 5-dimension filters
+- **Prompt workbench**: Danbooru 200k tag database with Chinese names, category tree (unlimited nested custom categories), custom prompt cards, draft (positive/negative/extra requirement), AI recommendations (3-round dedup + guaranteed fill, local fallback), AI prompt expansion (MOSS)
+- **Artist formats**: Anima `@artist name` (default) / Illustrious / NoobAI / NAI `artist:name` — applied everywhere; `@name` and `artist:name` are recognized as the same artist
+- **AI providers**: OpenAI / Anthropic / Gemini / DeepSeek / Qwen / Zhipu GLM / Kimi / OpenRouter / custom relay; reasoning effort default **off** (per-provider "off" parameter converted automatically)
+- **Slideshow**: 4 playback modes (fps / sec-per-frame / adaptive / music beat via WASAPI), 11 transitions
+- **UI**: light/dark theme, English / 简体中文 (auto by system language on first run)
+
+## Screenshots
+
+![Main](docs/screenshots/01_comfyui_en.jpg)
+![Prompt workbench](docs/screenshots/02_prompt_workbench_en.jpg)
+![Artists](docs/screenshots/03_artists_en.jpg)
+![Artists DB](docs/screenshots/04_artlib_en.jpg)
+![Lightbox](docs/screenshots/07_lightbox_en.jpg)
+![Slideshow](docs/screenshots/09_slideshow_en.jpg)
+![API config](docs/screenshots/06_api_config_en.jpg)
+![Advanced search](docs/screenshots/10_advanced_search_en.jpg)
+
+## Install
+
+1. Download the portable zip from **Releases** and extract it
+2. Run `Gallery4ComfyUI.exe`
+3. Pick your ComfyUI root folder (the one containing `output/`)
+4. Done — images are scanned and indexed locally
+
+## Local data & privacy
+
+Settings, index cache, thumbnails, favorites and API key stay in `userdata/` next to the exe. Nothing is uploaded. Release zips contain no personal data.
+
+## License
+
+MIT
 
 ## 许可
 

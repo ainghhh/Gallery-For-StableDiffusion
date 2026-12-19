@@ -7,6 +7,7 @@ Gallery4ComfyUI 独立桌面版 —— 本地服务
 它卡、它吃内存，都影响不到出图。
 """
 import asyncio
+import concurrent.futures
 import json
 import mimetypes
 import os
@@ -23,6 +24,8 @@ import config as CFG
 
 APP_DIR = CFG.APP_DIR
 _cfg = CFG.load()
+# _derive_comfy_output 定义在下方 → 这里不能调（会在 import 时 NameError）
+# 在 api_settings / api_settings_save 里调即可
 
 
 def _track_version():
@@ -59,6 +62,9 @@ sys.path.insert(0, os.path.join(APP_DIR, "src"))
 sys.path.insert(0, APP_DIR)
 
 import gallery_core as G  # noqa: E402
+import lora_info as LI  # noqa: E402
+import prompt_tags as PT  # noqa: E402
+import llm_recommend as LR  # noqa: E402
 
 P = "/gallery4comfyui"
 
@@ -97,6 +103,20 @@ WEB_DIR = _web_dir()
 # ---------------------------------------------------------------------------
 # folder_paths 替身
 # ---------------------------------------------------------------------------
+def _derive_comfy_output(cfg):
+    """comfy_output 留空 → 用 comfy_root\output；comfy_root 留空 → 用已有 comfy_output 反推根。"""
+    root = (cfg.get("comfy_root") or "").strip()
+    out = (cfg.get("comfy_output") or "").strip()
+    if not out and root:
+        out = os.path.join(root, "output")
+        cfg["comfy_output"] = out
+    if not root and out:
+        # 若 out 以 output 结尾，反推根
+        if os.path.basename(out.rstrip("\\/")).lower() == "output":
+            cfg["comfy_root"] = os.path.dirname(out.rstrip("\\/"))
+    return cfg
+
+
 def _models_dir():
     out = (_cfg.get("comfy_output") or "").rstrip("\\/")
     if os.path.basename(out).lower() == "output":
@@ -338,7 +358,9 @@ async def api_check_dir(request):
     if exists:
         low = path.replace("/", "\\").lower()
         if low.rstrip("\\").endswith("\\output"):
-            kind = "看起来是 ComfyUI 输出目录"
+            kind = "ComfyUI 输出目录"
+        elif os.path.isdir(os.path.join(path, "output")):
+            kind = "ComfyUI 根目录（含 output/）"
         elif os.path.isdir(os.path.join(path, "outputs")):
             kind = "看起来是 SD WebUI 根目录"
         else:
@@ -369,9 +391,11 @@ async def api_save_dirs(request):
     except Exception:
         data = {}
     c = CFG.load()
-    for k in ("comfy_output", "webui_root", "data_dir"):
+    for k in ("comfy_root", "comfy_output", "webui_root", "data_dir"):
         if k in data:
             c[k] = str(data[k] or "").strip()
+    # args 回退：a[0] 可能是 comfy_root 或 comfy_output —— 若带 output 后缀按 output，否则按根
+    _derive_comfy_output(c)
     c["first_run"] = False
     CFG.save(c)
     globals()["_cfg"] = c
@@ -382,12 +406,25 @@ async def api_save_dirs(request):
 
 async def api_boot(request):
     """页面打开时调一次：**增量**刷新（保留缓存、立刻可看图），后台补新增。"""
+    # 生成耗时只在 ComfyUI 的运行时历史里（PNG 里没有）；抓不到就算了，绝不影响启动
+    try:
+        threading.Thread(target=refresh_gen_times, daemon=True,
+                         name="gen-times").start()
+    except Exception:
+        pass
     try:
         started = []
+        # 极速模式：只扫当前要看的 comfyui，webui/video 等用户切过去再扫
+        # （省掉 webui 26094 条的解析与常驻，是最省内存的一刀）
+        try:
+            _turbo = bool(G.load_settings().get("turbo"))
+        except Exception:
+            _turbo = False
+        _srcs = ("comfyui",) if _turbo else ("comfyui", "webui")
         # refresh=True：内存/缓存已就绪时也起后台增量扫描，扫完自动替换。
         # 关键：gallery_core 现在会在扫描期间先把磁盘缓存装进内存（ready=True），
         # 所以用户打开就能看到原来的图，不用等扫描结束。
-        for src in ("comfyui", "webui"):
+        for src in _srcs:
             try:
                 r = G.start_scan(src, refresh=True)
                 if r and r.get("ok"):
@@ -397,14 +434,16 @@ async def api_boot(request):
         # 视频源单独处理（目录是 output/video）
         out = (_cfg.get("comfy_output") or "").strip()
         vdir = os.path.join(out, "video") if out else ""
-        if vdir and os.path.isdir(vdir):
+        if _turbo:
+            pass      # 极速模式：视频源等切到「视频」页再扫
+        elif vdir and os.path.isdir(vdir):
             try:
                 # refresh=True：和 comfyui/webui 一致，启动时也增量捡新增视频
                 G.start_scan("video", refresh=True)
                 started.append("video")
             except Exception as e:
                 log(f"  start_scan(video) 失败: {e!r}")
-        return _json({"ok": True, "started": started,
+        return _json({"ok": True, "started": started, "turbo": _turbo,
                       "comfyui": out, "webui": (_cfg.get("webui_root") or "").strip()})
     except Exception as e:
         return _json({"ok": False, "error": str(e)})
@@ -455,6 +494,8 @@ async def api_gallery(request):
             artist=q.get("artist", ""),
             artist_min=_int(q.get("artist_min")),
         )
+        if isinstance(r, dict) and isinstance(r.get("items"), list):
+            attach_gen(r["items"])
         return _json(r)
     except Exception as e:
         return _json({"error": str(e), "items": [], "total": 0, "ready": False})
@@ -517,6 +558,9 @@ async def api_thumb(request):
     except Exception:
         size = 384
     size = max(96, min(1024, size))
+    # square=1：按 object-fit:cover 语义裁成正方形（网格是正方形格子，
+    # 以前不裁 → 竖图只有短边 236px，显示要 308px，糊了）
+    square = request.query.get("square") == "1"
 
     try:
         fp = G.image_path(src, rel)
@@ -537,8 +581,10 @@ async def api_thumb(request):
     if fp.lower().endswith((".webm", ".mp4", ".mov", ".mkv", ".avi", ".gif")):
         return await api_image(request)
 
-    key = hashlib.sha1(f"{real}|{size}|{os.path.getmtime(fp)}|{os.path.getsize(fp)}"
-                       .encode("utf-8")).hexdigest()
+    # 结尾的 t3 是缩略图生成逻辑的版本号：改过算法就 +1，
+    # 这样老缩略图会自动失效重新生成，不会继续吐旧的（比如透明变黑）那张。
+    key = hashlib.sha1(f"{real}|{size}|{os.path.getmtime(fp)}|{os.path.getsize(fp)}|t3"
+                       f"|{'sq' if square else 'ar'}".encode("utf-8")).hexdigest()
     out = os.path.join(_thumb_dir(), key[:2], key + ".jpg")
     if os.path.isfile(out):
         return web.FileResponse(out, headers={"Content-Type": "image/jpeg",
@@ -553,8 +599,34 @@ async def api_thumb(request):
             os.makedirs(os.path.dirname(out), exist_ok=True)
             im = Image.open(fp)
             im.draft("RGB", (size, size))          # JPEG 快速降采样（只对 JPEG 有效，但不亏）
-            im = im.convert("RGB")
-            im.thumbnail((size, size), Image.LANCZOS)
+            # 手机/图库来的 JPEG 可能带 EXIF 旋转标记，不校正会歪
+            try:
+                from PIL import ImageOps
+                im = ImageOps.exif_transpose(im) or im
+            except Exception:
+                pass
+            # 带透明的图（PNG/WebP）直接 convert("RGB") 会把透明区变黑，
+            # 垫一层白底再转，缩略图才不会出现黑边/黑块。
+            if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
+                try:
+                    rgba = im.convert("RGBA")
+                    bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                    bg.paste(rgba, mask=rgba.split()[-1])
+                    im = bg
+                except Exception:
+                    im = im.convert("RGB")
+            else:
+                im = im.convert("RGB")
+            if square:
+                # cover：取中间正方形再缩（和 CSS object-fit:cover 一致）
+                w, h = im.size
+                m = min(w, h)
+                if w != h:
+                    im = im.crop(((w - m) // 2, (h - m) // 2,
+                                  (w - m) // 2 + m, (h - m) // 2 + m))
+                im = im.resize((size, size), Image.LANCZOS)
+            else:
+                im.thumbnail((size, size), Image.LANCZOS)
             tmp = out + ".tmp"
             im.save(tmp, "JPEG", quality=84, optimize=False)
             os.replace(tmp, out)
@@ -563,7 +635,7 @@ async def api_thumb(request):
             log(f"缩略图失败 {rel}: {e!r}")
             return False
 
-    ok = await loop.run_in_executor(None, make)
+    ok = await loop.run_in_executor(_THUMB_POOL, make)
     if not ok:
         # 生成失败就退回原图，别让播放器卡住
         return await api_image(request)
@@ -808,6 +880,133 @@ async def api_audio_stream(request):
     finally:
         _AB.ENGINE.unsubscribe(q)
     return resp
+
+
+# ---------------------------------------------------------------------------
+# 生成耗时（来自 ComfyUI /history）
+#
+# PNG 里只有 prompt，没有耗时；耗时只在 ComfyUI 的运行时历史里：
+#   messages: [["execution_start", {timestamp}], ["execution_success", {timestamp}]]
+# 差值就是这张图的生成时间。outputs 里能拿到输出文件名 → 按文件名建索引。
+# ---------------------------------------------------------------------------
+# 缩略图专用线程池：**必须限流**。
+# 默认 ThreadPoolExecutor 在 24 核机器上是 28 个线程 —— 28 张 PNG 同时解码，
+# 每张 4MB 像素缓冲，峰值直接冲到几百 MB（实测峰值提交 1.25GB）。
+# 本地 SSD 上 4 个并发已经完全够快，内存峰值能砍掉一大截。
+_THUMB_POOL = concurrent.futures.ThreadPoolExecutor(
+    max_workers=4, thread_name_prefix="thumb")
+
+_GEN_TIMES = {}          # basename -> 毫秒
+_GEN_AT = 0.0
+_GEN_LOCK = threading.Lock()
+_GEN_FILE = os.path.join(APP_DIR, "userdata", "gen_times.json")
+
+
+def _gen_load():
+    """读缓存（上次抓到的结果，跨启动保留）。"""
+    global _GEN_TIMES, _GEN_AT
+    try:
+        if os.path.isfile(_GEN_FILE):
+            j = json.loads(open(_GEN_FILE, encoding="utf-8").read())
+            m = j.get("map") or {}
+            if isinstance(m, dict):
+                with _GEN_LOCK:
+                    _GEN_TIMES = {str(k): int(v) for k, v in m.items() if v}
+                _GEN_AT = float(j.get("at") or 0)
+    except Exception:
+        pass
+
+
+def _gen_save():
+    try:
+        os.makedirs(os.path.dirname(_GEN_FILE), exist_ok=True)
+        with _GEN_LOCK:
+            payload = {"at": _GEN_AT, "map": dict(_GEN_TIMES)}
+        tmp = _GEN_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(payload, ensure_ascii=False))
+        os.replace(tmp, _GEN_FILE)
+    except Exception:
+        pass
+
+
+def _comfy_base():
+    """ComfyUI 的地址：config 里的 comfy_api 优先，否则按惯例猜。"""
+    u = str(_cfg.get("comfy_api") or "").strip()
+    if u:
+        return u.rstrip("/")
+    return "http://127.0.0.1:8188"
+
+
+def gen_ms(file):
+    """查一张图的生成耗时（毫秒）；没有就返回 None。"""
+    if not file:
+        return None
+    with _GEN_LOCK:
+        return _GEN_TIMES.get(os.path.basename(str(file)))
+
+
+def attach_gen(items):
+    """给条目列表补 gen_ms（就地改，返回同一个列表）。"""
+    try:
+        if not _GEN_TIMES:
+            return items
+        for it in items or []:
+            if isinstance(it, dict) and not it.get("gen_ms"):
+                ms = gen_ms(it.get("file"))
+                if ms:
+                    it["gen_ms"] = ms
+    except Exception:
+        pass
+    return items
+
+
+def refresh_gen_times(max_items=4000, timeout=8):
+    """从 ComfyUI 拉一遍历史，合并进索引。失败就算了，绝不抛。"""
+    global _GEN_AT
+    import time as _t
+    try:
+        url = "%s/history?max_items=%d" % (_comfy_base(), int(max_items))
+        data, _h = _http_open(url, timeout=timeout, tries=1)
+        hist = json.loads(data.decode("utf-8", "replace"))
+        if not isinstance(hist, dict):
+            return 0
+        found = {}
+        for _pid, e in hist.items():
+            try:
+                msgs = ((e.get("status") or {}).get("messages") or [])
+                t0 = t1 = None
+                for kind, pay in msgs:
+                    if kind == "execution_start":
+                        t0 = (pay or {}).get("timestamp")
+                    elif kind == "execution_success":
+                        t1 = (pay or {}).get("timestamp")
+                if not t0 or not t1 or t1 < t0:
+                    continue
+                dur = int(t1 - t0)
+                if dur <= 0 or dur > 24 * 3600 * 1000:
+                    continue
+                for node in (e.get("outputs") or {}).values():
+                    for im in (node.get("images") or []):
+                        fn = im.get("filename")
+                        if fn:
+                            found[os.path.basename(str(fn))] = dur
+            except Exception:
+                continue
+        if not found:
+            return 0
+        with _GEN_LOCK:
+            _GEN_TIMES.update(found)
+            _GEN_AT = _t.time()
+        _gen_save()
+        log(f"生成耗时：抓到 {len(found)} 条（累计 {len(_GEN_TIMES)}）")
+        return len(found)
+    except Exception as e:
+        log(f"生成耗时抓取跳过：{e!r}")
+        return 0
+
+
+_gen_load()
 
 
 # ---------------------------------------------------------------------------
@@ -1403,6 +1602,543 @@ async def api_update_restart(request):
         return _json({"ok": False, "error": str(e)[:200]})
 
 
+def _mem_report(detail=False):
+    """内存诊断：进程占用 + Python 对象按类型统计 + 大缓存规模。
+
+    用来回答"这一 GB 到底是什么"。detail=True 时做 gc 扫描（几百毫秒）。
+    """
+    import gc
+    import sys
+    out = {}
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                        ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t),
+                        ("PeakPagefileUsage", ctypes.c_size_t)]
+
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(PMC)
+        # ⚠️ 必须声明 argtypes/restype：不声明的话 64 位 HANDLE 会按 32 位传，
+        #    句柄出错 → 函数静默返回全 0（我第一版就是这么踩的）。
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        h = k32.GetCurrentProcess()
+        psapi = ctypes.WinDLL("psapi")
+        psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE,
+                                               ctypes.POINTER(PMC),
+                                               wintypes.DWORD]
+        psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+        ok = psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb)
+        if not ok:
+            raise OSError(ctypes.get_last_error(), "GetProcessMemoryInfo 失败")
+        out["mem"] = {
+            "ws_mb": round(pmc.WorkingSetSize / 1048576, 1),
+            "peak_ws_mb": round(pmc.PeakWorkingSetSize / 1048576, 1),
+            "commit_mb": round(pmc.PagefileUsage / 1048576, 1),
+            "peak_commit_mb": round(pmc.PeakPagefileUsage / 1048576, 1),
+        }
+    except Exception as e:
+        out["mem_error"] = str(e)[:120]
+
+    try:
+        # ⚠️ 这里**不能**调 G.get_index()：它会把磁盘缓存读进内存，
+        #    诊断接口自己就会把 webui 那 26094 条加载起来（实测把省下的 50MB 又吃回去了）。
+        #    只用 scan_status 报「已经加载了多少」。
+        sizes = {}
+        for src in ("comfyui", "webui", "video"):
+            try:
+                st = G.scan_status(src)
+                sizes[src] = int(st.get("total") or 0) if st.get("ready") else 0
+            except Exception:
+                sizes[src] = 0
+        out["index_items"] = sizes
+        try:
+            out["loaded_by"] = dict(getattr(G, "_LOADED_BY", {}) or {})
+        except Exception:
+            pass
+        out["gen_times"] = len(_GEN_TIMES)
+        out["threads"] = threading.active_count()
+    except Exception:
+        pass
+
+    if detail:
+        try:
+            objs = gc.get_objects()
+            agg = {}
+            for o in objs:
+                tn = type(o).__name__
+                try:
+                    sz = sys.getsizeof(o)
+                except Exception:
+                    continue
+                a = agg.get(tn)
+                if a is None:
+                    agg[tn] = [1, sz]
+                else:
+                    a[0] += 1
+                    a[1] += sz
+            top = sorted(agg.items(), key=lambda kv: -kv[1][1])[:15]
+            out["objects"] = [{"type": k, "count": v[0],
+                               "mb": round(v[1] / 1048576, 2)} for k, v in top]
+            out["gc_total_objects"] = len(objs)
+            out["gc_shallow_mb"] = round(sum(v[1] for v in agg.values()) / 1048576, 1)
+        except Exception as e:
+            out["objects_error"] = str(e)[:120]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# LoRA 资料接口（实现都在 lora_info.py，这里只是薄壳）
+# ---------------------------------------------------------------------------
+def _lora_roots_for_li():
+    roots = []
+    try:
+        roots.extend(G._lora_roots("comfyui") or [])
+    except Exception:
+        pass
+    for key in ("comfy_lora_dir", "lora_dir"):
+        v = str(_cfg.get(key) or "").strip()
+        if v:
+            roots.append(v)
+    out, seen = [], set()
+    for r in roots:
+        if r and os.path.isdir(r):
+            k = os.path.normcase(os.path.abspath(r))
+            if k not in seen:
+                seen.add(k)
+                out.append(r)
+    return out
+
+
+def _lora_comfy_base():
+    u = str(_cfg.get("comfy_api") or "").strip()
+    if u:
+        return u.rstrip("/")
+    po = str(_cfg.get("comfy_port") or "").strip()
+    if po:
+        return "http://127.0.0.1:" + po
+    return "http://127.0.0.1:8188"
+
+
+def lora_init():
+    """把 server 的能力注入 lora_info（必须在处理请求前调用一次）。"""
+    LI.configure(
+        roots_fn=_lora_roots_for_li,
+        http_open=_http_open,
+        preview_dir=os.path.join(APP_DIR, "userdata", "lora_preview"),
+        comfy_base=_lora_comfy_base,
+        log=log,
+    )
+
+
+async def api_lora_list(request):
+    try:
+        force = request.query.get("force") == "1"
+        items = await asyncio.get_event_loop().run_in_executor(None, LI.listing, force)
+        return _json({"ok": True, "items": items, "total": len(items)})
+    except Exception as e:
+        return _json({"ok": False, "items": [], "error": str(e)[:200]})
+
+
+async def api_lora_info(request):
+    try:
+        names = request.query.getall("name", []) or []
+        if not names:
+            raw = request.query.get("names", "")
+            names = [x for x in raw.split("|") if x.strip()]
+        out = [v for v in (LI.one(n) for n in names[:20]) if v]
+        return _json({"ok": True, "items": out})
+    except Exception as e:
+        return _json({"ok": False, "items": [], "error": str(e)[:200]})
+
+
+async def api_lora_preview(request):
+    """预览图代理：Civitai 图床 + WeiLin 插件接口，抓一次落盘缓存。"""
+    url = str(request.query.get("u") or "").strip()
+    if not url:
+        return web.Response(status=400)
+    try:
+        loop = asyncio.get_event_loop()
+        path = await loop.run_in_executor(None, LI.fetch_preview, url)
+        if path and os.path.isfile(path):
+            return web.FileResponse(path, headers={
+                "Content-Type": "image/jpeg", "Cache-Control": "max-age=604800"})
+        return web.Response(status=502)
+    except Exception as e:
+        log(f"LoRA 预览图失败 {url[:60]}: {e!r}")
+        return web.Response(status=502)
+
+
+# ---------------------------------------------------------------------------
+# 提示词标签库（实现都在 prompt_tags.py）
+# ---------------------------------------------------------------------------
+def prompt_tags_init():
+    """把 app 的路径注入 prompt_tags。"""
+    try:
+        wl = ""
+        cfg_wl = str(_cfg.get("weilin_dir") or "").strip()
+        if cfg_wl and os.path.isdir(cfg_wl):
+            wl = cfg_wl
+        else:
+            # 从 comfyui 输出目录反推 custom_nodes/weilin-comfyui-prompt-all-in-one
+            out = str(_cfg.get("comfy_output") or "").strip()
+            if out:
+                cand = os.path.join(os.path.dirname(out), "custom_nodes",
+                                    "weilin-comfyui-prompt-all-in-one")
+                if os.path.isdir(cand):
+                    wl = cand
+        PT.configure(app_dir=APP_DIR, weilin_dir=wl)
+        return wl
+    except Exception as e:
+        log(f"prompt_tags_init 失败: {e!r}")
+        return ""
+
+
+async def api_prompt_categories(request):
+    try:
+        return _json(PT.list_categories())
+    except Exception as e:
+        return _json({"categories": [], "error": str(e)[:200]})
+
+
+async def api_prompt_tags(request):
+    try:
+        q = request.query
+        return _json(PT.list_tags(
+            cat=q.get("cat") or None,
+            group=q.get("group") or None,
+            sub=q.get("sub") or None,
+            q=q.get("q", ""),
+            page=int(q.get("page", "1") or 1),
+            page_size=int(q.get("page_size", "60") or 60),
+            sort=q.get("sort", "count"),
+            src=q.get("src") or None,
+            has_image=q.get("has_image") == "1",
+            series=q.get("series") or None,
+            media=q.get("media") or None,
+            user_parent=q.get("user_parent", None),
+        ))
+    except Exception as e:
+        return _json({"items": [], "total": 0, "error": str(e)[:200]})
+
+
+async def api_prompt_tags_release(request):
+    try:
+        return _json(PT.release())
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+
+
+
+# ── 用户自定义（大类/小类/tag/收藏/提示词库）────────────────────────────
+async def api_user_custom(request):
+    try:
+        return _json({"ok": True, "data": PT.user_custom()})
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+async def api_user_cat(request):
+    try:
+        d = await request.json()
+        act = (d.get("action") or "add").strip()
+        if act == "del":
+            r = PT.uc_del_cat((d.get("name") or "").strip())
+        else:
+            r = PT.uc_add_cat((d.get("name") or "").strip())
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+async def api_user_group(request):
+    try:
+        d = await request.json()
+        act = (d.get("action") or "add").strip()
+        cat = (d.get("cat") or "").strip()
+        grp = (d.get("group") or "").strip()
+        if act == "del":
+            r = PT.uc_del_group(cat, grp)
+        else:
+            r = PT.uc_add_group(cat, grp)
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+async def api_user_tag(request):
+    try:
+        d = await request.json()
+        act = (d.get("action") or "add").strip()
+        if act == "del":
+            r = PT.uc_del_tag((d.get("name") or "").strip())
+        else:
+            parent = (d.get("parent") or "").strip()
+            # 兼容旧字段 cat/group（转成 parent id）
+            if not parent:
+                cat = (d.get("cat") or "").strip()
+                grp = (d.get("group") or "").strip()
+                if cat or grp:
+                    uc = PT.user_custom()
+                    for n in uc.get("nodes") or []:
+                        if n.get("name") == (grp or cat):
+                            parent = n.get("id") or ""
+                            break
+            _nm = (d.get("name") or "").strip()
+            _zh = (d.get("zh") or "").strip()
+            if _nm and not _zh:
+                # 中文留空 → 后台自动生成（单 tag 翻译 / 长串总结）
+                try:
+                    _cfg = LR.load_llm_cfg()
+                    if _cfg.get("key"):
+                        _sys = ("You are a naming assistant for Danbooru-style image prompt tags. "
+                                "Given an English tag or a comma-separated tag string, produce ONE "
+                                "short Simplified-Chinese title (2-12 chars, no quotes). "
+                                "If the input is a long tag string / description, SUMMARISE it into "
+                                "a concise Chinese phrase. Output ONLY the Chinese text — no punctuation.")
+                        _out = await _run_llm(LR.call_chat, _cfg, _sys, "Tags: " + _nm, 64)
+                        _out = (_out or "").strip().strip('"').strip("'").splitlines()
+                        _zh = _out[0].strip() if _out else ""
+                        if _zh:
+                            _zh = _zh[:24]
+                except Exception:
+                    _zh = ""
+            r = PT.uc_add_tag(_nm, _zh, parent)
+            if _zh:
+                r["zh"] = _zh
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+async def api_user_fav(request):
+    try:
+        d = await request.json()
+        r = PT.uc_toggle_fav((d.get("name") or "").strip())
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+async def api_user_prompt(request):
+    try:
+        d = await request.json()
+        act = (d.get("action") or "add").strip()
+        if act == "del":
+            r = PT.uc_del_prompt(int(d.get("index") or 0))
+        else:
+            _ti = (d.get("title") or "").strip()
+            _tx = (d.get("text") or "").strip()
+            if not _ti and _tx:
+                # 标题留空 → 用 LLM 给提示词起个短标题
+                try:
+                    _cfg = LR.load_llm_cfg()
+                    if _cfg.get("key"):
+                        _sys = ("You name AI image prompts. Read the prompt and return ONE short "
+                                "Simplified-Chinese title (2-10 chars, no quotes, no punctuation). "
+                                "US-ASCII/English prompt → 中文标题。只输出标题文字。")
+                        _out = await _run_llm(LR.call_chat, _cfg, _sys,
+                                              "Prompt: " + _tx[:1500], 32)
+                        _ti = (_out or "").strip().strip('"').strip("'").splitlines()
+                        _ti = _ti[0].strip() if _ti else ""
+                        if _ti:
+                            _ti = _ti[:24]
+                except Exception:
+                    _ti = ""
+            r = PT.uc_add_prompt(_ti, _tx, (d.get("parent") or "").strip())
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+
+def _run_llm(fn, *args, **kwargs):
+    """在线程池里跑同步 LLM 调用，避免阻塞 aiohttp 事件循环。"""
+    import asyncio
+    try:
+        loop = asyncio.get_running_loop()
+    except Exception:
+        return fn(*args, **kwargs)
+    return loop.run_in_executor(None, lambda: fn(*args, **kwargs))
+
+
+async def api_user_catrename(request):
+    """官方大类重命名：{old, new} → cat_renames 映射（new 空 = 恢复原名）"""
+    try:
+        d = await request.json()
+        r = PT.uc_rename_cat((d.get("old") or "").strip(), (d.get("new") or "").strip())
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+async def api_user_node(request):
+    """用户树节点：add / del / rename / move"""
+    try:
+        d = await request.json()
+        act = (d.get("action") or "add").strip()
+        if act == "del":
+            r = PT.uc_del_node((d.get("id") or "").strip())
+        elif act == "rename":
+            r = PT.uc_rename_node((d.get("id") or "").strip(), (d.get("name") or "").strip())
+        elif act == "move":
+            r = PT.uc_move_node((d.get("id") or "").strip(),
+                                (d.get("parent") or "").strip(),
+                                (d.get("before") or "").strip())
+        else:
+            r = PT.uc_add_node((d.get("name") or "").strip(),
+                               (d.get("parent") or "").strip())
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+async def api_llm_name_tag(request):
+    """AI 给一段英文 tag 串起中文名（长串就是总结）。"""
+    try:
+        d = await request.json()
+        text = (d.get("text") or "").strip()
+        if not text:
+            return _json({"ok": False, "error": "内容空"})
+        cfg = LR.load_llm_cfg()
+        if not cfg.get("key"):
+            return _json({"ok": False, "error": "未配置 API key"})
+        sys_msg = ("You are a naming assistant for Danbooru-style image prompt tags. "
+                   "Given an English tag or a comma-separated tag string, produce ONE "
+                   "short Simplified-Chinese title (2-12 chars, no quotes). "
+                   "If the input is a long tag string / description, SUMMARISE it into "
+                   "a concise Chinese phrase. Output ONLY the Chinese text — no punctuation.")
+        user_msg = "Tags: " + text
+        content = await _run_llm(LR.call_chat, cfg, sys_msg, user_msg, 64)
+        name = (content or "").strip().strip('"').strip("'").splitlines()
+        name = name[0].strip() if name else ""
+        if not name:
+            return _json({"ok": False, "error": "AI 没给出名字"})
+        return _json({"ok": True, "name": name[:24]})
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+
+async def api_llm_recommend(request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    try:
+        ctx = {
+            "cat": data.get("cat") or "",
+            "group": data.get("group") or "",
+            "sub": data.get("sub") or "",
+            "series": data.get("series") or "",
+            "media": data.get("media") or "",
+        }
+        excl = data.get("exclude") or []
+        if isinstance(excl, str):
+            excl = [x.strip() for x in excl.split(",") if x.strip()]
+        r = await _run_llm(LR.recommend,
+            selected=data.get("selected", ""),
+            negative=data.get("negative", ""),
+            count=int(data.get("count", 24) or 24),
+            ctx=ctx,
+            exclude=excl,
+            extra_requirement=data.get("extra_requirement", ""),
+        )
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200], "items": []})
+
+
+async def api_llm_config(request):
+    """GET 返回 llm 配置状态（不暴露 key 全文）。"""
+    try:
+        cfg = LR.load_llm_cfg()
+        has = bool(cfg.get("key"))
+        key = cfg.get("key") or ""
+        masked = (key[:6] + "…" + key[-3:]) if len(key) > 12 else ("***" if has else "")
+        return _json({"ok": True, "configured": has, "key_masked": masked,
+                      "base_url": cfg.get("base_url"), "model": cfg.get("model"),
+                      "mode": cfg.get("mode") or "click",
+                      "provider": cfg.get("provider") or "custom",
+                      "reasoning": cfg.get("reasoning") or "off"})
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+async def api_llm_config_save(request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    try:
+        r = LR.save_llm_cfg(
+            key=data.get("key") if "key" in data and data.get("key") != "" else None,
+            base_url=data.get("base_url"),
+            model=data.get("model"),
+            mode=data.get("mode"),
+            provider=data.get("provider"),
+            reasoning=data.get("reasoning"),
+        )
+        cur = LR.load_llm_cfg()
+        return _json({"ok": bool(r.get("ok", True)), "configured": bool(cur.get("key")),
+                      "base_url": cur.get("base_url"), "model": cur.get("model"),
+                      "mode": cur.get("mode") or "click",
+                      "provider": cur.get("provider") or "custom",
+                      "reasoning": cur.get("reasoning") or "off",
+                      "error": r.get("error")})
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+
+async def api_llm_expand(request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    try:
+        r = await _run_llm(LR.expand,
+            tags=data.get("tags", ""),
+            negative=data.get("negative", ""),
+            extra=data.get("extra", ""),
+            style=data.get("style", ""),
+        )
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
+
+async def api_llm_expand_detailed(request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    try:
+        r = await _run_llm(LR.expand_detailed,
+            selected=data.get("selected", ""),
+            negative=data.get("negative", ""),
+            per_cat=int(data.get("per_cat", 5) or 5),
+            extra_requirement=data.get("extra_requirement", ""),
+        )
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200], "sections": []})
+
+
 def build_app():
     import traceback as _tb
 
@@ -1487,7 +2223,7 @@ def build_app():
                 src = request.query.get("source") or ""
                 # 前端按 {items:[...]} 读（r.items.map）；返回裸数组会抛异常，
                 # 导致 DEFAULT_FAVS 一直为空 → 卡片上的收藏星标永远不亮。
-                return _json({"items": G.folder_images(name, src)})
+                return _json({"items": attach_gen(G.folder_images(name, src))})
             except Exception as e:
                 log(f"folder_images 出错: {e!r}")
                 return _json({"items": [], "total": 0, "error": str(e)})
@@ -1539,7 +2275,7 @@ def build_app():
         try:
             src = request.query.get("source", "comfyui")
             file = _safe_name_(request.query.get("file", ""))
-            return _json({"metadata": G.raw_metadata(src, file)})
+            return _json({"metadata": G.raw_metadata(src, file), "gen_ms": gen_ms(file)})
         except Exception as e:
             return _json({"metadata": None, "error": str(e)})
 
@@ -1674,6 +2410,7 @@ def build_app():
 
     if hasattr(G, "artlib_release"):
         app.router.add_get(P + "/api/artlib/release", api_artlib_release)
+        app.router.add_post(P + "/api/artlib/release", api_artlib_release)
 
     # ---- 画师串（收藏的画师组合）----
     async def api_chains(request):
@@ -1929,11 +2666,21 @@ def build_app():
     # ---- 本软件特有：设置读写（改的就是自己的 config.json）----
     async def api_settings(request):
         c = CFG.load()
+        # ⚠️ 这几个必须从 settings.json 真读。原来写死成 "anima"/"incremental"，
+        #    设置页改了也读不回默认值以外的东西 —— 就是"设置记不住"的根因。
+        try:
+            st = G.load_settings()
+        except Exception:
+            st = {}
+        _derive_comfy_output(c)
         return _json({
+            "comfy_root": c.get("comfy_root", ""),
             "comfy_output": c["comfy_output"], "webui_root": c["webui_root"],
             "data_dir": c["data_dir"],
             "configured": bool(c["comfy_output"]),
-            "artist_format": "anima", "scan_mode": "incremental",
+            "artist_format": st.get("artist_format") or "anima",
+            "scan_mode": st.get("scan_mode") or "incremental",
+            "turbo": bool(st.get("turbo")),
             "app": True,
         })
 
@@ -1943,11 +2690,23 @@ def build_app():
         except Exception:
             data = {}
         c = CFG.load()
-        for k in ("comfy_output", "webui_root", "data_dir"):
+        for k in ("comfy_root", "comfy_output", "webui_root", "data_dir"):
             if k in data:
                 c[k] = str(data[k] or "").strip()
+        _derive_comfy_output(c)
         if data.get("port"):
             c["port"] = _int(data["port"], 0)
+        # 额外设置（画师串格式 / 扫描模式 / 极速模式）走 gallery_core 落盘。
+        # ⚠️ 之前这几个字段只在请求体里，从没往下传 —— 设置页改了记不住。
+        extra = {}
+        for k in ("artist_format", "scan_mode", "turbo"):
+            if k in data:
+                extra[k] = data[k]
+        if extra:
+            try:
+                G.save_settings(extra=extra)
+            except Exception as e:
+                log(f"设置保存失败: {e!r}")
         c["first_run"] = False
         CFG.save(c)
         globals()["_cfg"] = c
@@ -1959,6 +2718,26 @@ def build_app():
     app.router.add_post(P + "/api/settings", api_settings_save)
 
     # ---- 本软件特有：开机自检 / 结束自己 ----
+
+
+    async def api_mem(request):
+        try:
+            return _json(_mem_report(request.query.get("detail") == "1"))
+        except Exception as e:
+            return _json({"ok": False, "error": str(e)[:200]})
+
+    # ---------------------------------------------------------------------------
+# LoRA 资料（来自 WeiLin 插件写在 loras 目录里的 <name>.safetensors.weilin-info.json）
+#
+# 文件结构（实测）：
+#   { file, path, sha256, trainedWords: [...],
+#     raw: { metadata: {rank, alpha, ...} },
+#     images: [ { url: Civitai 远程地址, width, height, nsfwLevel,
+#                 positive, model, ... } ] }
+# 预览图是**远程 URL**（image.civitai.com），直连可能被墙或防盗链，
+# 所以由本地服务中转 + 落盘缓存（/api/lora/preview）。
+
+
     async def api_diag(request):
         return _json({
             "app_dir": APP_DIR,
@@ -1980,6 +2759,27 @@ def build_app():
         return _json({"ok": True})
 
     app.router.add_get(P + "/api/diag", api_diag)
+    app.router.add_get(P + "/api/mem", api_mem)
+    app.router.add_post(P + "/api/llm/recommend", api_llm_recommend)
+    app.router.add_post(P + "/api/llm/expand", api_llm_expand)
+    app.router.add_post(P + "/api/llm/expand_detailed", api_llm_expand_detailed)
+    app.router.add_get(P + "/api/llm/config", api_llm_config)
+    app.router.add_post(P + "/api/llm/config", api_llm_config_save)
+    app.router.add_get(P + "/api/prompt/categories", api_prompt_categories)
+    app.router.add_get(P + "/api/prompt/tags", api_prompt_tags)
+    app.router.add_get(P + "/api/prompt/tags/release", api_prompt_tags_release)
+    app.router.add_get(P + "/api/prompt/user/custom", api_user_custom)
+    app.router.add_post(P + "/api/prompt/user/cat", api_user_cat)
+    app.router.add_post(P + "/api/prompt/user/group", api_user_group)
+    app.router.add_post(P + "/api/prompt/user/tag", api_user_tag)
+    app.router.add_post(P + "/api/prompt/user/fav", api_user_fav)
+    app.router.add_post(P + "/api/prompt/user/prompt", api_user_prompt)
+    app.router.add_post(P + "/api/prompt/user/node", api_user_node)
+    app.router.add_post(P + "/api/prompt/user/catrename", api_user_catrename)
+    app.router.add_post(P + "/api/llm/name_tag", api_llm_name_tag)
+    app.router.add_get(P + "/api/lora/list", api_lora_list)
+    app.router.add_get(P + "/api/lora/info", api_lora_info)
+    app.router.add_get(P + "/api/lora/preview", api_lora_preview)
     app.router.add_get(P + "/api/update/check", api_update_check)
     app.router.add_get(P + "/api/open-url", api_open_url)
     app.router.add_post(P + "/api/update/apply", api_update_apply)
@@ -1987,6 +2787,9 @@ def build_app():
     app.router.add_post(P + "/api/update/restart", api_update_restart)
     app.router.add_post(P + "/api/update/rollback", api_update_rollback)
     app.router.add_post(P + "/api/quit", api_quit)
+    lora_init()   # 把 server 的根目录/HTTP/缓存注入 lora_info
+    prompt_tags_init()   # 注入 prompt_tags 的路径
+    LR.configure(app_dir=APP_DIR)
     return app
 
 

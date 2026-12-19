@@ -46,67 +46,133 @@
   });
   let audioReady = false;
   let cache = new Map();          // file -> 已解码的 HTMLImageElement
-  let urls = new Map();           // file -> objectURL / 直链
+  let urls = new Map();           // file -> blob: 对象地址（靠撤销它来释放位图）
   let pending = new Set();
   let loadErrors = 0;
   let waiting = 0;                // 因为下一张没就绪而"等一拍"的次数
 
   // ---------- 取图 URL ----------
-  // 固定用原图。实测本地磁盘下原图只要 12ms（10 张/秒的预算是每张 100ms），
-  // 缩略图只快 2ms —— 为了 2ms 牺牲画质毫无意义。
+  // ⚠️ 幻灯片**不能用原图**。
+  //    实测：一张 1216px 高的原图，GPU 纹理约 4MB；按 10 张/秒播 40 秒，
+  //    GPU 进程提交内存从 155MB 一路涨到 453MB 且不停（表现为"用久了占 1GB"）。
+  //    改成按屏幕高度取尺寸后（640px 实验）：GPU 147 → 245 峰值 → 回落 179，
+  //    **完全不再增长** —— 纹理小到 GPU 能复用同一个池子。
+  //    想要更清晰可以设：localStorage["slide.imgSize"] = 1600（内存会相应增加）。
+  function imgSizePx() {
+    try {
+      const ov = parseInt(localStorage.getItem("slide.imgSize") || "0", 10);
+      if (ov > 0) return Math.max(320, Math.min(2560, ov));
+    } catch (e) {}
+    const h = Math.round((window.screen.height || 1080) *
+                         Math.min(window.devicePixelRatio || 1, 2));
+    return Math.max(720, Math.min(1080, h));
+  }
+
   function urlOf(file) {
     const q = new URLSearchParams({ source: S.src, file });
-    return `${API}/image?${q.toString()}`;
+    return `${API}/thumb?${q.toString()}&size=${imgSizePx()}`;
   }
 
   // 缓存的键就是文件名（只用一个画质，不需要区分）
   function ckey(file) { return file; }
+
+  /**
+   * 真正释放一张已解码的图。
+   *
+   * ⚠️ 关键：直接 cache.delete() 是**没用的**。
+   *    浏览器会按图片 URL 继续缓存已解码位图，播几百张就是几个 GB
+   *    （实测播 50 秒提交内存 +450MB 且还在涨）。
+   *    所以走 blob: 地址 —— 撤销它，位图才会真的被回收。
+   */
+  function drop(k) {
+    const im = cache.get(k);
+    if (im) { try { im.removeAttribute("src"); } catch (e) {} }
+    const u = urls.get(k);
+    if (u) {
+      try { if (String(u).indexOf("blob:") === 0) URL.revokeObjectURL(u); } catch (e) {}
+      urls.delete(k);
+    }
+    cache.delete(k);
+  }
+
+  /** 清空整份缓存（换数据源、关闭幻灯片时用） */
+  function dropAll() {
+    for (const k of [...cache.keys()]) drop(k);
+    cache.clear(); urls.clear(); pending.clear();
+  }
 
   function preload(file) {
     if (!file) return;
     const k = ckey(file);
     if (cache.has(k) || pending.has(k)) return;
     pending.add(k);
-    const im = new Image();
-    // decode() 让浏览器**提前完成解码**，这样克隆节点时能立刻上屏。
-    // 不做这一步的话，即使图已下载完，克隆后仍要现场解码，高速下就来不及。
-    im.onload = () => {
-      const finish = () => { pending.delete(k); cache.set(k, im); trim(); };
-      if (im.decode) {
-        im.decode().then(finish, finish);
-      } else {
-        finish();
-      }
-    };
-    im.onerror = () => { pending.delete(k); loadErrors++; };
-    im.src = urlOf(file);
+    fetch(urlOf(file))
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+      .then(blob => {
+        const objUrl = URL.createObjectURL(blob);
+        const im = new Image();
+        im.decoding = "async";
+        const finish = () => {
+          urls.set(k, objUrl);
+          cache.set(k, im);
+          pending.delete(k);
+          trim();
+        };
+        im.onload = () => {
+          // decode() 让浏览器**提前完成解码**，克隆节点时能立刻上屏。
+          // 不做这一步，即使图已下载完，克隆后仍要现场解码，高速下就来不及。
+          if (im.decode) im.decode().then(finish, finish); else finish();
+        };
+        im.onerror = () => {
+          try { URL.revokeObjectURL(objUrl); } catch (e) {}
+          pending.delete(k); loadErrors++;
+        };
+        im.src = objUrl;
+      })
+      .catch(() => { pending.delete(k); loadErrors++; });
   }
-  // 内存上限：必须**大于** warm() 的预载窗口，否则会在用之前就被 trim 掉。
-  // 音频跟拍时拍子可能很密（快歌），窗口给宽一点。
+
+  // 内存上限：一张原图解码后约 4MB（832x1216），这里只留一小把 ——
+  // 播多久都不会继续涨。窗口要略大于 warm() 的预载范围，否则会反复丢弃重载。
+  // 极速模式：只留当前这一张，别的都不缓存
+  function turboMode() {
+    try { return localStorage.getItem("gallery4comfyui-turbo") === "1"; } catch (e) { return false; }
+  }
+
   function cacheLimit() {
-    const sp = S.sMode === "adaptive" ? 12 : (S.sMode === "audio" ? 16 : S.speed);
-    return Math.max(18, Math.min(26, Math.ceil(sp * 1.8) + 12));
+    if (turboMode()) return 2;
+    const sp = S.sMode === "adaptive" ? 8 : (S.sMode === "audio" ? 10 : S.speed);
+    return Math.max(14, Math.min(20, Math.ceil(sp * 1.2) + 10));
   }
+
   function trim() {
     const lim = cacheLimit();
     if (cache.size <= lim) return;
     // 保留范围要 **≥ warm() 的预载窗口**，否则刚预载好就被删掉，
     // 播放时又得现场加载 → 卡顿。
     const keep = new Set();
-    for (let i = -6; i <= Math.ceil(lim * 0.8); i++) {
+    for (let i = -4; i <= Math.ceil(lim * 0.8); i++) {
       const it = S.items[S.idx + i * (S.forward ? 1 : -1)];
       if (it) keep.add(ckey(it.file));
     }
-    for (const k of cache.keys()) {
-      if (!keep.has(k) && cache.size > lim) { cache.delete(k); urls.delete(k); }
+    for (const k of [...cache.keys()]) {
+      if (cache.size <= lim) break;
+      if (!keep.has(k)) drop(k);
     }
   }
+
   function warm() {
+    // 极速模式：**完全不预取**（用户明确说不考虑幻灯片流畅度）
+    if (turboMode()) {
+      const cur = S.items[S.idx];
+      if (cur) preload(cur.file);   // 只备当前这张，播放时按需加载
+      return;
+    }
     // 预加载张数按速度算。音频模式按"可能的最高拍速"（180BPM≈3张/秒）算，够用。
-    const sp = S.sMode === "adaptive" ? 8 : (S.sMode === "audio" ? 10 : S.speed);
-    const n = Math.max(4, Math.min(14, Math.ceil(sp * 1.6)));
+    const sp = S.sMode === "adaptive" ? 6 : (S.sMode === "audio" ? 8 : S.speed);
+    const n = Math.max(3, Math.min(9, Math.ceil(sp * 1.2)));
     const dir = S.forward ? 1 : -1;
-    for (let i = -3; i <= n; i++) {
+    for (let i = -2; i <= n; i++) {
       const it = S.items[S.idx + i * dir];
       if (it) preload(it.file);
     }
@@ -150,7 +216,7 @@
     } else {
       S.idx = 0;
     }
-    cache.clear(); pending.clear(); urls.clear();
+    dropAll();
     $("counter").textContent = S.items.length
       ? `${S.idx + 1} / ${S.items.length}` : "—";
     render(); warm();
@@ -450,8 +516,8 @@
       audio.stop();
       audioReady = false;
       btn.classList.remove("on");
-      btn.textContent = "开始听";
-      $("aInfo").textContent = "已停止";
+      btn.textContent = (typeof LANG !== "undefined" && LANG === "en") ? "Listen" : "开始听";
+      $("aInfo").textContent = (typeof LANG !== "undefined" && LANG === "en") ? "Stopped" : "已停止";
       $("aBpm").textContent = "";
     }
     return audioReady;
@@ -611,8 +677,10 @@
   function updateAdvInfo() {
     const st = rhythm.stats();
     $("advInfo").textContent = st.count
-      ? `${st.count} 次 · 均值 ${st.avg}ms · 周期 ${st.cycleLen} 拍`
-      : "等待打节奏…";
+      ? ((typeof LANG !== "undefined" && LANG === "en")
+        ? `${st.count} taps · mean ${st.avg}ms · cycle ${st.cycleLen} beats`
+        : `${st.count} 次 · 均值 ${st.avg}ms · 周期 ${st.cycleLen} 拍`)
+      : ((typeof LANG !== "undefined" && LANG === "en") ? "Waiting for rhythm…" : "等待打节奏…");
   }
 
   // ---------- 设置联动 ----------
@@ -716,7 +784,7 @@
       $("aSensVal").textContent = fmtDb(S.aFixedDb);
       sl.title = "固定阈值：绝对 dB 门槛。往右 = 门槛更高 = 只有更响的拍子才切";
     } else {
-      $("aSensLabel").textContent = "灵敏度";
+      $("aSensLabel").textContent = (typeof LANG !== "undefined" && LANG === "en") ? "Sensitivity" : "灵敏度";
       sl.min = "1"; sl.max = "50"; sl.step = "1";
       sl.value = String(S.aSens);
       $("aSensVal").textContent = String(S.aSens);

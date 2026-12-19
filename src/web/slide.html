@@ -485,5 +485,73 @@
 <script src="/gallery4comfyui/w/slide_rhythm.js"></script>
 <script src="/gallery4comfyui/w/slide_audio.js"></script>
 <script src="/gallery4comfyui/w/slide.js"></script>
+
+<script>
+// ---------- 最小 i18n：与主程序共用语言设置 ----------
+(function(){
+  var LANG = "zh";
+  try { LANG = localStorage.getItem("gallery4comfyui-lang") || "zh"; } catch(e){}
+  if (LANG !== "en") return;
+  var EN = {
+    "幻灯片 · Gallery": "Slideshow · Gallery",
+    "数据源": "Data source",
+    "排序": "Sort",
+    "最新": "Newest", "最旧": "Oldest", "随机": "Random", "文件名": "Filename",
+    "铺满 / 适应": "Cover / Fit",
+    "切换方向": "Switch direction",
+    "全屏 (F)": "Fullscreen (F)",
+    "关闭 (Esc)": "Close (Esc)",
+    "上一张 (←/↑)": "Previous (←/↑)",
+    "播放 / 暂停 (空格)": "Play / Pause (Space)",
+    "下一张 (→/↓)": "Next (→/↓)",
+    "张/秒": "FPS", "秒/张": "Sec/frame", "自适应": "Adaptive", "🎵 音乐": "🎵 Music",
+    "转场效果": "Transition",
+    "瞬切": "Cut", "淡入淡出": "Fade", "左右滑": "Slide L/R", "上下滑": "Slide U/D",
+    "缩放推拉": "Zoom", "翻卡 3D": "Flip 3D", "时钟擦除": "Clock wipe", "百叶窗": "Blinds",
+    "像素化": "Pixelate", "节奏型": "Beat",
+    "阈值判定方式": "Threshold mode",
+    "实时电平 · 竖线是当前门槛": "Live level · line = threshold",
+    "开始听": "Listen", "已停止": "Stopped", "停止听": "Stop", "动态": "Dynamic", "固定": "Fixed",
+    "灵敏度": "Sensitivity", "未启动": "Not started", "已启动": "Started", "已暂停": "Paused",
+    "阈值判定方式": "Threshold mode",
+    "均值": "Mean", "真实值": "Real", "近似补全": "Approx", "阈值": "Threshold",
+    "等待打节奏…": "Waiting for rhythm…"
+  };
+  function tr(s){
+    if(!s) return s;
+    var k = s.trim();
+    if(EN[k] !== undefined) return s.replace(k, EN[k]);
+    return s;
+  }
+  function walk(){
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), n;
+    while(n = w.nextNode()){
+      var v = n.nodeValue;
+      if(v && /[\u4e00-\u9fff]/.test(v)){
+        var t = tr(v);
+        if(t !== v) n.nodeValue = t;
+      }
+    }
+    document.querySelectorAll("[placeholder],[title]").forEach(function(el){
+      ["placeholder","title"].forEach(function(a){
+        var v = el.getAttribute(a);
+        if(v && /[\u4e00-\u9fff]/.test(v)){
+          var t = tr(v);
+          if(t !== v) el.setAttribute(a, t);
+        }
+      });
+    });
+    document.querySelectorAll("option").forEach(function(op){
+      var v = op.textContent;
+      if(v && /[\u4e00-\u9fff]/.test(v)){
+        var t = tr(v);
+        if(t !== v) op.textContent = t;
+      }
+    });
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", walk);
+  else walk();
+})();
+</script>
 </body>
 </html>
