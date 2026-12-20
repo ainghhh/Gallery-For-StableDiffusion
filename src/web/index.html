@@ -1002,6 +1002,38 @@
   .h-img:hover{ border-color:var(--accent); }
   .h-none{ font-size:11px; color:var(--dim); }
   .h-empty{ text-align:center; color:var(--dim); padding:40px 0; font-size:13px; }
+
+  /* 历史：宽松匹配 checkbox + 历史灯箱 */
+  .h-loose{ display:inline-flex; align-items:center; gap:4px; font-size:11.5px; color:var(--dim); cursor:pointer; margin-left:6px; }
+  .h-loose input{ width:13px; height:13px; }
+  .h-item{ cursor:pointer; }
+  .h-item:hover{ border-color:var(--accent); }
+  .hd-sheet{ width:min(1180px, 94vw); height:min(84vh, 86vh); }
+  .hd-body{ flex:1; display:grid; grid-template-columns:1.2fr 1fr; gap:12px; padding:12px 16px; overflow:hidden; min-height:0; }
+  @media (max-width:900px){ .hd-body{ grid-template-columns:1fr; } }
+  .hd-left{ display:flex; align-items:center; justify-content:center; min-height:0; background:#101014; border-radius:10px; overflow:hidden; }
+  .hd-left img{ max-width:100%; max-height:100%; object-fit:contain; }
+  .hd-right{ display:flex; flex-direction:column; gap:6px; overflow-y:auto; padding-right:2px; }
+  .hd-row{ display:flex; flex-direction:column; gap:3px; }
+  .hd-row label{ font-size:11px; color:var(--dim); }
+  .hd-row textarea{ min-height:56px; }   /* 复用 .pv-ta，可选中 */
+  .hd-btns{ display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+
+  /* 历史灯箱：左右箭头 + 缩略图 */
+  .hd-left{ position:relative; }
+  .hd-arr{ position:absolute; top:0; bottom:0; margin:auto 0; height:52px; width:34px;
+    border:0; border-radius:8px; background:rgba(0,0,0,.42); color:#fff; font-size:22px;
+    cursor:pointer; opacity:.6; border:0;
+    transition: opacity .14s var(--ease-out), background .14s var(--ease-out); }
+  .hd-arr:hover{ opacity:1; background:rgba(0,0,0,.66); }
+  .hd-arr:active{ transform: scale(.94); }
+  .hd-prev{ left:8px; } .hd-next{ right:8px; }
+  .hd-thumbs{ display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+  .hd-thumb{ width:52px; height:52px; border-radius:6px; overflow:hidden; cursor:pointer;
+    border:2px solid transparent; background:var(--bg); flex:0 0 auto; }
+  .hd-thumb.on{ border-color:var(--accent); }
+  .hd-thumb img{ width:100%; height:100%; object-fit:cover; }
+  .hd-thumb:hover{ border-color:var(--accent); }
   /* ── 尊重系统「减少动画」 ── */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -2235,7 +2267,7 @@ const I18N = {
     apiCfgKey: "API Key",
     apiCfgReasoning: "思考强度",
     apiCfgHint: "不同供应商的「关闭思考」参数不一样（OpenAI: reasoning_effort=none；DeepSeek/智谱: thinking.type=disabled；通义: enable_thinking=false；Gemini: thinkingBudget=0；Anthropic: thinking.type=disabled），程序会自动换算。中转站一般按 OpenAI 兼容处理。",
-    dcTitle: "对话改草稿", hTitle: "历史数据", dcClear: "清空", dcInputPh: "说一句话改草稿，比如：把头发改成红色 / 加点雨天氛围…", dcEmptyTxt: "说一句话，让 AI 帮你改草稿", dcReasoning: "思考强度",
+    dcTitle: "对话改草稿", hTitle: "历史数据", hLoose: "宽松匹配", hdTitle: "历史记录", hdDraft: "草稿（正向）", hdDraftNeg: "草稿（负向）", hdExtra: "额外要求", hdPrompt: "扩写结果（正向）", hdPromptNeg: "扩写结果（负向）", dcClear: "清空", dcInputPh: "说一句话改草稿，比如：把头发改成红色 / 加点雨天氛围…", dcEmptyTxt: "说一句话，让 AI 帮你改草稿", dcReasoning: "思考强度",
     dcApplied: "已应用", dcApply: "应用", dcRetry: "重答", dcBranch: "分支", dcDel: "删除",
     dcBranchNew: "新建分支", dcSent: "已发送", dcNoResult: "模型没有返回可用结果"},
   en: {
@@ -2329,7 +2361,7 @@ const I18N = {
     aiCrypto: "Top copyrights", aiSig: "Signature tags", aiUrl: "Homepage", aiRating: "Rating",
     aiEroRatio: "Ero ratio", aiSexTags: "Fetish focus", aiSoftTags: "Vibe", aiDeprecated: "Deprecated",
     aiArtlib: "Danbooru DB", aiLocal: "Local", aiEmpty: "(none)",
-    dcTitle: "Draft chat", hTitle: "History", dcClear: "Clear", dcInputPh: "Say something to edit the draft, e.g. make the hair red / add a rainy mood…", dcEmptyTxt: "Say something and let AI edit your draft", dcReasoning: "Reasoning",
+    dcTitle: "Draft chat", hTitle: "History", hLoose: "Loose match", hdTitle: "History record", hdDraft: "Draft (positive)", hdDraftNeg: "Draft (negative)", hdExtra: "Extra requirement", hdPrompt: "Expansion (positive)", hdPromptNeg: "Expansion (negative)", dcClear: "Clear", dcInputPh: "Say something to edit the draft, e.g. make the hair red / add a rainy mood…", dcEmptyTxt: "Say something and let AI edit your draft", dcReasoning: "Reasoning",
     dcApplied: "Applied", dcApply: "Apply", dcRetry: "Retry", dcBranch: "Branch", dcDel: "Delete",
     dcBranchNew: "New branch", dcSent: "Sent", dcNoResult: "Model returned no usable result",
 
@@ -8635,22 +8667,83 @@ window.addEventListener("DOMContentLoaded", ()=>{ setTimeout(()=>{ dcBind(); try
 async function pvHistoryOpen(){
   const ov = $("pvHistoryOverlay"); if(!ov) return;
   ov.hidden = false;
+  pvHistoryLoad();
+}
+async function pvHistoryLoad(){
   const body = $("hBody"); if(body) body.innerHTML = '<div class="h-empty">' + (LANG === "en" ? "Loading…" : "加载中…") + '</div>';
   try{
-    const r = await api("/api/expansion/history");
+    const loose = $("hLoose") && $("hLoose").checked ? "loose" : "strict";
+    const r = await api("/api/expansion/history?mode=" + loose);
     if(!r.ok){ if(body) body.innerHTML = '<div class="h-empty">' + esc(r.error || "加载失败") + '</div>'; return; }
     const items = r.items || [];
     renderHistory(items);
     const sub = $("hSub");
-    if(sub) sub.textContent = LANG === "en" ? (items.length + " rounds") : (items.length + " 轮");
+    if(sub) sub.textContent = (LANG === "en" ? (items.length + " rounds") : (items.length + " 轮")) + (loose === "loose" ? (LANG === "en" ? " · loose" : " · 宽松") : (LANG === "en" ? " · strict" : " · 严格"));
   }catch(e){
     if(body) body.innerHTML = '<div class="h-empty">加载失败</div>';
   }
 }
+// 当前历史灯箱的图片列表 + 索引
+var HD_IMGS = [], HD_IDX = 0;
+function hdShowImg(i){
+  if(!HD_IMGS.length) return;
+  if(i < 0) i = 0;
+  if(i >= HD_IMGS.length) i = HD_IMGS.length - 1;
+  HD_IDX = i;
+  const im = HD_IMGS[i];
+  const img = $("hdImg");
+  if(img && im) img.src = imgUrl(im.source || "comfyui", im.file);
+  [...document.querySelectorAll(".hd-thumb")].forEach((el, k)=>el.classList.toggle("on", k === i));
+}
+function hdOpen(h){
+  const ov = $("hDetailOverlay"); if(!ov || !h) return;
+  HD_IMGS = (h.images || []).filter(x => x && x.file);
+  HD_IDX = 0;
+  const img = $("hdImg");
+  if(img && HD_IMGS.length) img.src = imgUrl(HD_IMGS[0].source || "comfyui", HD_IMGS[0].file);
+  if(img && !HD_IMGS.length) img.removeAttribute("src");
+  // 缩略图
+  const th = $("hdThumbs");
+  if(th){
+    th.innerHTML = "";
+    HD_IMGS.forEach((im, k)=>{
+      const d = document.createElement("div");
+      d.className = "hd-thumb" + (k === 0 ? " on" : "");
+      d.innerHTML = `<img loading="lazy" src="${thumbUrl(im.source || "comfyui", im.file, 52)}">`;
+      d.onclick = ()=>hdShowImg(k);
+      d.oncontextmenu = (e)=>{
+        e.preventDefault();
+        // 右键 → 图库灯箱看图片数据（先关掉历史灯箱，避免 z-index 200 < 20000 被盖）
+        try{
+          const hd = document.getElementById("hDetailOverlay");
+          if(hd) hd.hidden = true;
+          if(typeof lbUseCtx === "function"){
+            const PS = 200;
+            lbUseCtx({ key:"hist:"+(h.ts||0), grid:null, psize:PS, total:HD_IMGS.length,
+              src:"comfyui", page:()=>1, loader: async()=>HD_IMGS, sync:null });
+            lbShow(k);
+          }
+        }catch(_e){}
+      };
+      th.appendChild(d);
+    });
+  }
+  const set = (id, v)=>{ const el = $(id); if(el) el.value = v || ""; };
+  set("hdDraft", h.draft); set("hdDraftNeg", h.draft_neg); set("hdExtra", h.extra);
+  set("hdPrompt", h.prompt); set("hdPromptNeg", h.negative);
+  const ts = h.ts ? new Date(h.ts*1000).toLocaleString() : "";
+  const sub = $("hdSub"); if(sub) sub.textContent = ts;
+  ov.hidden = false;
+  // 记录当前历史供按钮使用
+  ov.dataset.draft = h.draft || ""; ov.dataset.draftNeg = h.draft_neg || "";
+  ov.dataset.extra = h.extra || ""; ov.dataset.prompt = h.prompt || "";
+  ov.dataset.neg = h.negative || "";
+}
+function hdClose(){ const ov = $("hDetailOverlay"); if(ov) ov.hidden = true; }
 function renderHistory(items){
   const body = $("hBody"); if(!body) return;
   if(!items.length){
-    body.innerHTML = '<div class="h-empty">' + (LANG === "en" ? "No expansion history yet" : "还没有扩写历史") + '</div>';
+    body.innerHTML = '<div class="h-empty">' + (LANG === "en" ? "No matching history for this mode" : "该匹配模式下还没有匹配的历史记录") + '</div>';
     return;
   }
   body.innerHTML = "";
@@ -8667,28 +8760,7 @@ function renderHistory(items){
       ${h.extra ? `<div class="h-none">额外要求：${esc(h.extra)}</div>` : ""}
       ${imgs.length ? `<div class="h-imgs">${imgs.map(im => `<div class="h-img" data-file="${esc(im.file)}" title="${esc(im.file)}"><img loading="lazy" src="${thumbUrl(im.source || "comfyui", im.file, 64)}"></div>`).join("")}</div>` : `<div class="h-none">${LANG === "en" ? "No matching images" : "没有匹配到图"}</div>`}
     `;
-    d.querySelectorAll(".h-img").forEach(el => {
-      el.onclick = ()=>{
-        const f = el.dataset.file;
-        const list = (imgs || []).filter(x => x.file);
-        if(!list.length) return;
-        let idx = list.findIndex(x => x.file === f);
-        if(idx < 0) idx = 0;
-        const PS = 200;
-        if(typeof lbUseCtx === "function"){
-          lbUseCtx({
-            key: "hist:" + (h.ts || idx),
-            grid: null, psize: PS, total: list.length, src: "comfyui",
-            page: () => 1,
-            loader: async () => list,
-            sync: null,
-          });
-          lbShow(idx);
-        } else {
-          showToast("图：" + f);
-        }
-      };
-    });
+    d.onclick = ()=>{ hdOpen(h); };
     body.appendChild(d);
   });
 }
@@ -8700,6 +8772,35 @@ function renderHistory(items){
     if(cl) cl.onclick = ()=>{ const ov = $("pvHistoryOverlay"); if(ov) ov.hidden = true; };
     const ov = document.getElementById("pvHistoryOverlay");
     if(ov) ov.addEventListener("click", (e)=>{ if(e.target === ov) ov.hidden = true; });
+    const loose = document.getElementById("hLoose");
+    if(loose) loose.onchange = ()=>{ pvHistoryLoad(); };
+    const hd = document.getElementById("hDetailOverlay");
+    const hdcl = document.getElementById("hdClose");
+    if(hdcl) hdcl.onclick = hdClose;
+    const hprev = document.getElementById("hdPrev");
+    if(hprev) hprev.onclick = ()=>hdShowImg(HD_IDX - 1);
+    const hnext = document.getElementById("hdNext");
+    if(hnext) hnext.onclick = ()=>hdShowImg(HD_IDX + 1);
+    if(hd) hd.addEventListener("click", (e)=>{ if(e.target === hd) hdClose(); });
+    const cpD = document.getElementById("hdCopyDraft");
+    if(cpD) cpD.onclick = ()=>{ const v = (document.getElementById("hDetailOverlay")||{}).dataset || {}; navigator.clipboard.writeText(v.draft || "").then(()=>showToast("已复制草稿")); };
+    const cpP = document.getElementById("hdCopyPrompt");
+    if(cpP) cpP.onclick = ()=>{ const v = (document.getElementById("hDetailOverlay")||{}).dataset || {}; navigator.clipboard.writeText(v.prompt || "").then(()=>showToast("已复制扩写")); };
+    const send = document.getElementById("hdSend");
+    if(send) send.onclick = ()=>{
+      const v = (document.getElementById("hDetailOverlay")||{}).dataset || {};
+      if(typeof PV !== "undefined"){
+        PV.draftPos = v.draft || ""; PV.draftNeg = v.draftNeg || ""; PV.extraReq = v.extra || "";
+        const p = $("pvPos"); if(p) p.value = PV.draftPos;
+        const n = $("pvNeg"); if(n) n.value = PV.draftNeg;
+        const ex = $("pvExtra"); if(ex) ex.value = PV.extraReq || "";
+        if(typeof pvSaveDraft === "function") pvSaveDraft();
+        if(typeof pvRenderDraftCount === "function") pvRenderDraftCount();
+      }
+      // 如果扩写面板存在则也填入
+      const box = $("pvExpandBox"); if(box){ box.hidden = false; const o = $("pvExpandOut"); if(o) o.value = v.prompt || ""; const n2 = $("pvExpandNeg"); if(n2) n2.value = v.neg || ""; }
+      hdClose(); showToast("已发送到提示词工作台");
+    };
   });
 })();
 
@@ -8844,10 +8945,45 @@ function renderHistory(items){
   <div class="pd-sheet" style="width:min(1200px,94vw); height:min(84vh,86vh)">
     <div class="pd-head">
       <b data-i18n="hTitle">历史数据</b>
+      <label class="h-loose" title="默认严格匹配（propmt/草稿完全一致）；勾选后为宽松匹配（词重叠）">
+        <input type="checkbox" id="hLoose"> <span data-i18n="hLoose">宽松匹配</span>
+      </label>
       <span class="pd-sub" id="hSub"></span>
       <button class="pd-x" id="hClose">✕</button>
     </div>
     <div class="pd-body" id="hBody"></div>
+  </div>
+</div>
+
+
+<!-- 历史记录灯箱：左图 + 右详情（可选中、复制、发送到提示词工作台） -->
+<div class="pd-overlay" id="hDetailOverlay" hidden>
+  <div class="pd-sheet hd-sheet">
+    <div class="pd-head">
+      <b data-i18n="hdTitle">历史记录</b>
+      <span class="pd-sub" id="hdSub"></span>
+      <button class="pd-x" id="hdClose">✕</button>
+    </div>
+    <div class="hd-body">
+      <div class="hd-left">
+        <img id="hdImg" alt="">
+        <button class="hd-arr hd-prev" id="hdPrev" title="◀">‹</button>
+        <button class="hd-arr hd-next" id="hdNext" title="▶">›</button>
+      </div>
+      <div class="hd-right">
+        <div class="hd-row"><label data-i18n="hdDraft">草稿（正向）</label><textarea id="hdDraft" class="pv-ta" readonly></textarea></div>
+        <div class="hd-row"><label data-i18n="hdDraftNeg">草稿（负向）</label><textarea id="hdDraftNeg" class="pv-ta" readonly></textarea></div>
+        <div class="hd-row"><label data-i18n="hdExtra">额外要求</label><textarea id="hdExtra" class="pv-ta" readonly></textarea></div>
+        <div class="hd-row"><label data-i18n="hdPrompt">扩写结果（正向）</label><textarea id="hdPrompt" class="pv-ta" readonly></textarea></div>
+        <div class="hd-row"><label data-i18n="hdPromptNeg">扩写结果（负向）</label><textarea id="hdPromptNeg" class="pv-ta" readonly></textarea></div>
+        <div class="hd-btns">
+          <button class="iconbtn" id="hdCopyDraft">复制草稿</button>
+          <button class="iconbtn" id="hdCopyPrompt">复制扩写</button>
+          <button class="iconbtn" id="hdSend" style="background:var(--accent); color:#fff; border-color:var(--accent)">发送到提示词工作台</button>
+        </div>
+        <div class="hd-thumbs" id="hdThumbs"></div>
+      </div>
+    </div>
   </div>
 </div>
 

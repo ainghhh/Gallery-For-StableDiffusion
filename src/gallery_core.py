@@ -2081,16 +2081,52 @@ _GENERIC_TAGS = {
 }
 
 
-def match_expansion_images(history, limit_per_round=12, min_overlap=0.55):
+def _norm_prompt_text(text):
+    """归一化提示词文本：小写、统一逗号、压缩空白、去首尾。"""
+    t = str(text or "").lower().strip()
+    t = t.replace("\r", "").replace("\n", ",")
+    parts = [p.strip() for p in t.split(",") if p.strip()]
+    return ", ".join(parts)
+
+
+def match_expansion_images(history, limit_per_round=12, min_overlap=0.55, strict=True):
     """给每轮扩写历史匹配「用到了扩写结果/草稿的图」。
-       规则：a) 草稿里的每个「实质 tag」都出现在图的 positive 里（AND）；
-             b) 扩写结果 prompt 的词集与图 positive 词集重叠率 >= min_overlap。"""
+       strict=True（默认）：图 positive 归一化后与 草稿 或 扩写结果 prompt 完全一致（不多不少）。
+       strict=False（宽松）：草稿实质 tag 命中率 / prompt 词重叠率 >= 阈值。"""
     try:
         entries, ready = get_index("comfyui")
     except Exception:
         entries, ready = [], False
     if not entries:
         return [dict(h, images=[]) for h in history]
+
+    if strict:
+        # 预计算每个条目的归一化 positive 文本
+        ent_norm = []
+        for e in entries:
+            npos = _norm_prompt_text(e.get("positive") or "")
+            if npos:
+                ent_norm.append((e, npos))
+        out = []
+        for h in history:
+            prompt_n = _norm_prompt_text(h.get("prompt") or "")
+            draft_n = _norm_prompt_text(h.get("draft") or "")
+            hits = []
+            for e, npos in ent_norm:
+                if (prompt_n and npos == prompt_n) or (draft_n and npos == draft_n):
+                    hits.append(e)
+            images = []
+            for e in hits[:limit_per_round]:
+                images.append({
+                    "source": "comfyui",
+                    "file": e.get("file", ""),
+                    "score": 1.0,
+                    "positive": (str(e.get("positive") or ""))[:300],
+                })
+            nh = dict(h)
+            nh["images"] = images
+            out.append(nh)
+        return out
 
     ent_words = []
     for e in entries:
@@ -2104,7 +2140,6 @@ def match_expansion_images(history, limit_per_round=12, min_overlap=0.55):
         prompt = str(h.get("prompt") or "")
         draft = str(h.get("draft") or "")
         pset = _word_set(prompt) - _GENERIC_TAGS
-        # 草稿实质 tag（去掉通用词/空）
         dtags = [t.strip().lower() for t in re.split(r"[,\s]+", draft) if t.strip()]
         dtags = [t for t in dtags if t not in _GENERIC_TAGS and len(t) > 2]
 
@@ -2117,7 +2152,6 @@ def match_expansion_images(history, limit_per_round=12, min_overlap=0.55):
             if dtags:
                 dc = sum(1 for t in dtags if t in posl)
                 dscore = dc / len(dtags)
-                # 草稿几乎全中才算强匹配
                 if dscore >= 1.0:
                     score = max(score, 1.0)
                 elif dscore >= 0.75:

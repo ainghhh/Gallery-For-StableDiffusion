@@ -2124,10 +2124,12 @@ async def api_llm_draft_chat(request):
 
 
 async def api_expansion_history(request):
-    """扩写历史（最近 1000 轮）+ 每轮匹配的图。"""
+    """扩写历史（最近 1000 轮）+ 每轮匹配的图。mode=strict(默认)|loose"""
     try:
+        mode = (request.query.get("mode") or "strict").lower()
+        strict = mode != "loose"
         items = await _run_llm(G.load_expansion_history)
-        matched = await _run_llm(G.match_expansion_images, items)
+        matched = await _run_llm(G.match_expansion_images, items, strict=strict)
         return _json({"ok": True, "items": list(reversed(matched))})
     except Exception as e:
         return _json({"ok": False, "error": str(e)[:200], "items": []})
