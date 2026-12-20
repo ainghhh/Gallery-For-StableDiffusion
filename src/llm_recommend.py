@@ -82,6 +82,30 @@ def save_llm_cfg(key=None, base_url=None, model=None, mode=None,
     except Exception as e:
         return {"ok": False, "error": str(e)[:200]}
 
+PROMPT = """You are a Danbooru tag expert. The user is building an SD prompt.
+
+Selected tags so far (positive):
+{selected}
+
+{neg_block}
+{ctx_block}
+{exclude_block}{popular_block}Suggest {count} MORE Danbooru tags that should be added next to make the prompt complete,
+specific and high-quality. Follow Danbooru tag conventions (lowercase, underscores).
+One tag per item, exactly as it appears on Danbooru.
+
+Return ONLY a JSON array of objects: [{{"tag": "long_hair", "why": "short reason"}}]
+No markdown, no prose."""
+
+# 上下文提示（当前浏览的分类/组/子组/系列/媒体）
+CTX_BLOCK = """Current browse context (the user is viewing this category):
+  category: {cat}
+  group:    {group}
+{extra}IMPORTANT: every suggested tag MUST belong to this category/group (or be directly relevant to the selected tags if this context is "all"). Do not suggest tags from unrelated categories."""
+
+
+
+
+
 def _popular_in_ctx(ctx, limit=40):
     """当前分类下最热门的 tag 名（知识面 + 防重复）。"""
     if not ctx:
@@ -365,6 +389,7 @@ Rules you MUST follow:
     {"prompt": "the English paragraph...", "negative": "the negative prompt..."}
     No markdown, no prose around it.
 """
+
 
 
 def expand(tags, negative="", extra="", count_hint="", style="", lang="en"):
@@ -661,6 +686,75 @@ def _parse_json_object(text):
         return None
 
 
+
+
+DRAFT_CHAT_SYSTEM = """You are a Danbooru tag editor working inside a prompt builder.
+You receive the current draft (positive + negative tag strings) and a user instruction that
+asks you to modify it (add / remove / replace / adjust tags). You also receive the recent
+conversation history for context.
+
+Rules:
+- Return the FULL updated positive tag string and negative tag string (comma-separated,
+  Danbooru style: lowercase, underscores for spaces).
+- Keep every tag that the user didn't ask to change.
+- Only change what the instruction implies. Be conservative; do not invent a whole new scene.
+- "changes" is a short one-line explanation of what you changed.
+- Output ONLY a JSON object: {"pos": "...", "neg": "...", "changes": "..."}
+- No markdown, no prose, no code fences.
+"""
+
+
+def draft_chat(draft_pos="", draft_neg="", instruction="", history=None, reasoning=None):
+    """对话式改草稿：把当前草稿 + 历史 + 指令发给 LLM，返回新的 pos/neg + 改动说明。"""
+    cfg = load_llm_cfg()
+    if not cfg["key"]:
+        return {"ok": False, "error": "未配置 API key（设置里填）"}
+    instruction = str(instruction or "").strip()
+    if not instruction:
+        return {"ok": False, "error": "指令为空"}
+
+    # per-request reasoning 覆盖
+    if reasoning is not None:
+        cfg = dict(cfg)
+        cfg["reasoning"] = str(reasoning).strip().lower() or "off"
+
+    hist_block = ""
+    if history:
+        lines = []
+        for h in (history or [])[-12:]:
+            if not isinstance(h, dict):
+                continue
+            role = str(h.get("role") or "user")
+            text = str(h.get("text") or "").strip()
+            if text:
+                lines.append(role + ": " + text[:600])
+        if lines:
+            hist_block = "Conversation history:\n" + "\n".join(lines) + "\n\n"
+
+    msg = (hist_block
+           + "Current draft positive: " + (draft_pos or "(empty)") + "\n"
+           + "Current draft negative: " + (draft_neg or "(empty)") + "\n\n"
+           + "User instruction: " + instruction + "\n\n"
+           + "Return ONLY the JSON object {\"pos\": \"...\", \"neg\": \"...\", \"changes\": \"...\"}.")
+
+    try:
+        content = call_chat(cfg, DRAFT_CHAT_SYSTEM, msg, max_tokens=2000)
+    except Exception as e:
+        return {"ok": False, "error": "调用失败: " + str(e)[:200]}
+
+    obj = _parse_json_object(content)
+    if not isinstance(obj, dict):
+        # refusal or bad JSON
+        return {"ok": False, "error": "模型没有返回可用的结果（可重答）",
+                "raw": (content or "")[:400]}
+    pos = str(obj.get("pos") or "").strip()
+    neg = str(obj.get("neg") or "").strip()
+    changes = str(obj.get("changes") or "").strip()
+    if not pos and not neg:
+        return {"ok": False, "error": "模型返回为空（可重答）"}
+    return {"ok": True, "pos": pos, "neg": neg, "changes": changes}
+
+
 def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_requirement=""):
     cfg = load_llm_cfg()
     if not cfg["key"]:
@@ -679,23 +773,6 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
         tm = d.get("tagmap") or {}
     except Exception:
         tm = {}
-
-    def _pop_names():
-        out_p = []
-        if ctx:
-            cat = str(ctx.get("cat") or "").strip()
-            group = str(ctx.get("group") or "").strip()
-            if cat:
-                items = []
-                for nm, v in tm.items():
-                    if v.get("cat") != cat:
-                        continue
-                    if group and (v.get("group") or "") != group:
-                        continue
-                    items.append((nm, v.get("post_count", 0) or 0))
-                items.sort(key=lambda x: -x[1])
-                out_p = [n for n, _ in items]
-        return out_p
 
     seen = set()
     out = []
@@ -734,7 +811,7 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
             ctx_block=_ctx_text(ctx) + req_block,
             exclude_block=excl_block,
             popular_block=pop_block,
-            count=max(need, count),
+            count=need,
         )
         content = _call_api(cfg, [
             {"role": "system", "content": "You output only JSON arrays."},
@@ -744,7 +821,8 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
 
     last_err = ""
     attempt = 0
-    while len(out) < count and attempt < 3:
+    MAX_ATTEMPT = 12
+    while len(out) < count and attempt < MAX_ATTEMPT:
         attempt += 1
         need = count - len(out)
         try:
@@ -757,21 +835,12 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
         if len(out) >= count:
             break
         if len(out) == before:
-            # 这一轮一条新的都没给 → 再问也可能一样，走兜底
-            break
+            # 没拿到新的：继续再问（exclude 会带上已有的，逼它换一批）
+            last_err = last_err or ("AI 没有给出新的 tag（%d/%d）" % (len(out), count))
+            continue
 
-    # 兜底：本地 tagmap 该分类下的热门 tag 补满
     if len(out) < count:
-        for nm in _pop_names():
-            if len(out) >= count:
-                break
-            if nm in seen or nm in selected or nm in excl:
-                continue
-            seen.add(nm)
-            v = tm.get(nm) or {}
-            out.append({"name": nm, "zh": v.get("zh", ""), "why": "热门 tag（本地兜底）",
-                        "post_count": v.get("post_count", 0), "known": True})
-
-    if not out and last_err:
-        return {"ok": False, "error": last_err, "items": []}
+        return {"ok": False,
+                "error": (last_err or ("AI 只返回了 %d/%d 条" % (len(out), count))),
+                "items": out[:count], "raw_count": len(out)}
     return {"ok": True, "items": out[:count], "raw_count": len(out)}

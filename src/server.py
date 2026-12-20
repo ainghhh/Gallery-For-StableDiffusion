@@ -2104,6 +2104,25 @@ async def api_llm_config_save(request):
 
 
 
+async def api_llm_draft_chat(request):
+    """对话式改草稿（多轮带历史，可 per-request 覆盖思考强度）。"""
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    try:
+        r = await _run_llm(LR.draft_chat,
+            draft_pos=data.get("draft_pos", ""),
+            draft_neg=data.get("draft_neg", ""),
+            instruction=data.get("instruction", ""),
+            history=data.get("history") or [],
+            reasoning=data.get("reasoning") or None,
+        )
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
 async def api_llm_expand(request):
     try:
         data = await request.json()
@@ -2762,6 +2781,7 @@ def build_app():
     app.router.add_get(P + "/api/mem", api_mem)
     app.router.add_post(P + "/api/llm/recommend", api_llm_recommend)
     app.router.add_post(P + "/api/llm/expand", api_llm_expand)
+    app.router.add_post(P + "/api/llm/draft_chat", api_llm_draft_chat)
     app.router.add_post(P + "/api/llm/expand_detailed", api_llm_expand_detailed)
     app.router.add_get(P + "/api/llm/config", api_llm_config)
     app.router.add_post(P + "/api/llm/config", api_llm_config_save)
