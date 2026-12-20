@@ -2123,6 +2123,16 @@ async def api_llm_draft_chat(request):
         return _json({"ok": False, "error": str(e)[:200]})
 
 
+async def api_expansion_history(request):
+    """扩写历史（最近 1000 轮）+ 每轮匹配的图。"""
+    try:
+        items = await _run_llm(G.load_expansion_history)
+        matched = await _run_llm(G.match_expansion_images, items)
+        return _json({"ok": True, "items": list(reversed(matched))})
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200], "items": []})
+
+
 async def api_llm_expand(request):
     try:
         data = await request.json()
@@ -2135,6 +2145,19 @@ async def api_llm_expand(request):
             extra=data.get("extra", ""),
             style=data.get("style", ""),
         )
+        try:
+            if isinstance(r, dict) and r.get("ok"):
+                G.append_expansion_history({
+                    "kind": "expand",
+                    "draft": data.get("tags", ""),
+                    "draft_neg": data.get("negative", ""),
+                    "extra": data.get("extra", ""),
+                    "prompt": r.get("prompt", "") or "",
+                    "negative": r.get("negative", "") or "",
+                    "ts": int(__import__("time").time()),
+                })
+        except Exception:
+            pass
         return _json(r)
     except Exception as e:
         return _json({"ok": False, "error": str(e)[:200]})
@@ -2153,6 +2176,19 @@ async def api_llm_expand_detailed(request):
             per_cat=int(data.get("per_cat", 5) or 5),
             extra_requirement=data.get("extra_requirement", ""),
         )
+        try:
+            if isinstance(r, dict) and r.get("ok"):
+                G.append_expansion_history({
+                    "kind": "expand_detailed",
+                    "draft": data.get("selected", ""),
+                    "draft_neg": data.get("negative", ""),
+                    "extra": data.get("extra_requirement", ""),
+                    "prompt": r.get("prompt", "") or "",
+                    "negative": r.get("negative", "") or "",
+                    "ts": int(__import__("time").time()),
+                })
+        except Exception:
+            pass
         return _json(r)
     except Exception as e:
         return _json({"ok": False, "error": str(e)[:200], "sections": []})
@@ -2781,6 +2817,7 @@ def build_app():
     app.router.add_get(P + "/api/mem", api_mem)
     app.router.add_post(P + "/api/llm/recommend", api_llm_recommend)
     app.router.add_post(P + "/api/llm/expand", api_llm_expand)
+    app.router.add_get(P + "/api/expansion/history", api_expansion_history)
     app.router.add_post(P + "/api/llm/draft_chat", api_llm_draft_chat)
     app.router.add_post(P + "/api/llm/expand_detailed", api_llm_expand_detailed)
     app.router.add_get(P + "/api/llm/config", api_llm_config)

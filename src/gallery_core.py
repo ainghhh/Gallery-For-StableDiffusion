@@ -2014,6 +2014,131 @@ def artist_top_tags(source, tag, max_show=400, limit=40):
     return items[:limit]
 
 
+# ══════════════════════════════════════════════════════════════════════
+# 扩写历史（最近 1000 轮）+ 图片匹配
+# ══════════════════════════════════════════════════════════════════════
+_HISTORY_FILE = "expansion_history.json"
+_HISTORY_MAX = 1000
+
+
+def _history_path():
+    return os.path.join(USERDATA, _HISTORY_FILE)
+
+
+def load_expansion_history():
+    try:
+        with open(_history_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data[-_HISTORY_MAX:]
+        return []
+    except Exception:
+        return []
+
+
+def save_expansion_history(items):
+    try:
+        os.makedirs(USERDATA, exist_ok=True)
+        with open(_history_path(), "w", encoding="utf-8") as f:
+            json.dump(items[-_HISTORY_MAX:], f, ensure_ascii=False, indent=1)
+        return True
+    except Exception:
+        return False
+
+
+def append_expansion_history(record):
+    """追加一条扩写记录（最多保留 1000 条）。"""
+    items = load_expansion_history()
+    items.append(record)
+    if len(items) > _HISTORY_MAX:
+        items = items[-_HISTORY_MAX:]
+    save_expansion_history(items)
+    return items
+
+
+_WORD_RE = None  # 延迟编译
+
+
+def _word_set(text):
+    """把文本拆成小写词集合（下划线/标点/数字边界）。"""
+    import re as _re
+    global _WORD_RE
+    if _WORD_RE is None:
+        _WORD_RE = _re.compile(r"[a-z0-9_]+")
+    t = str(text or "").lower().replace(":", " ").replace("(", " ").replace(")", " ")
+    return set(_WORD_RE.findall(t))
+
+
+_GENERIC_TAGS = {
+    "1girl", "1boy", "2girls", "1other", "solo", "multiple girls", "multiple boys",
+    "masterpiece", "best quality", "highres", "absurdres", "very aesthetic",
+    "looking at viewer", "simple background", "white background", "long hair",
+    "smile", "blush", "open mouth", "breasts", "large breasts", "long sleeves",
+    "short hair", "blue eyes", "brown hair", "black hair", "blonde hair",
+    "high detail", "detailed", "anime", "anime style", "score_9", "score_8_up",
+    "score_7_up", "commentary", "commentary request", "translated",
+    "newest", "voluminous", "realistic",
+}
+
+
+def match_expansion_images(history, limit_per_round=12, min_overlap=0.55):
+    """给每轮扩写历史匹配「用到了扩写结果/草稿的图」。
+       规则：a) 草稿里的每个「实质 tag」都出现在图的 positive 里（AND）；
+             b) 扩写结果 prompt 的词集与图 positive 词集重叠率 >= min_overlap。"""
+    try:
+        entries, ready = get_index("comfyui")
+    except Exception:
+        entries, ready = [], False
+    if not entries:
+        return [dict(h, images=[]) for h in history]
+
+    ent_words = []
+    for e in entries:
+        pos = str(e.get("positive") or "")
+        ws = _word_set(pos)
+        if ws:
+            ent_words.append((e, ws, pos.lower()))
+
+    out = []
+    for h in history:
+        prompt = str(h.get("prompt") or "")
+        draft = str(h.get("draft") or "")
+        pset = _word_set(prompt) - _GENERIC_TAGS
+        # 草稿实质 tag（去掉通用词/空）
+        dtags = [t.strip().lower() for t in re.split(r"[,\s]+", draft) if t.strip()]
+        dtags = [t for t in dtags if t not in _GENERIC_TAGS and len(t) > 2]
+
+        hits = []
+        for e, ws, posl in ent_words:
+            score = 0.0
+            if pset:
+                common = len(pset & ws)
+                score = common / max(1, len(pset))
+            if dtags:
+                dc = sum(1 for t in dtags if t in posl)
+                dscore = dc / len(dtags)
+                # 草稿几乎全中才算强匹配
+                if dscore >= 1.0:
+                    score = max(score, 1.0)
+                elif dscore >= 0.75:
+                    score = max(score, dscore)
+            if score >= min_overlap:
+                hits.append((score, e))
+        hits.sort(key=lambda x: -x[0])
+        images = []
+        for sc, e in hits[:limit_per_round]:
+            images.append({
+                "source": "comfyui",
+                "file": e.get("file", ""),
+                "score": round(sc, 3),
+                "positive": (str(e.get("positive") or ""))[:300],
+            })
+        nh = dict(h)
+        nh["images"] = images
+        out.append(nh)
+    return out
+
+
 def load_folders():
     try:
         with open(os.path.join(USERDATA, "folders.json"), encoding="utf-8") as f:

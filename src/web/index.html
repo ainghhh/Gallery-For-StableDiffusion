@@ -987,6 +987,21 @@
 
   .dc-typing{ display:inline-flex; gap:3px; padding:8px 10px; align-items:center; }
   .dc-think-txt{ font-size:11.5px; color:var(--dim); margin-left:6px; }
+
+  /* ═══ 历史数据面板 ═══ */
+  .h-item{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card);
+    display:flex; flex-direction:column; gap:6px; }
+  .h-head{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--dim); }
+  .h-head b{ color:var(--txt); font-size:13px; }
+  .h-draft{ font-size:12px; color:var(--txt); word-break:break-word; }
+  .h-prompt{ font-size:12px; color:var(--dim); word-break:break-word; max-height:60px; overflow:hidden; }
+  .h-imgs{ display:flex; flex-wrap:wrap; gap:5px; }
+  .h-img{ width:64px; height:64px; border-radius:6px; overflow:hidden; cursor:pointer; border:1px solid var(--line);
+    background:var(--bg); flex:0 0 auto; }
+  .h-img img{ width:100%; height:100%; object-fit:cover; }
+  .h-img:hover{ border-color:var(--accent); }
+  .h-none{ font-size:11px; color:var(--dim); }
+  .h-empty{ text-align:center; color:var(--dim); padding:40px 0; font-size:13px; }
   /* ── 尊重系统「减少动画」 ── */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -1772,6 +1787,7 @@
           <button class="iconbtn pv-expand" id="pvExpandBtn" title="用 DeepSeek 把草稿里的 tag 扩写成 MOSS 提示词">扩写</button>
           <button class="iconbtn pv-expand-d" id="pvExpandDBtn" title="全类扩写：遍历各大类，按配额挑不冲突的 tag，再走 MOSS 散文">全类扩写</button>
           <button class="iconbtn pv-chat" id="pvChatBtn" title="对话改草稿（分支/重答/删除）">对话改草稿</button>
+          <button class="iconbtn pv-history" id="pvHistoryBtn" title="历史数据（扩写记录 + 匹配的图）">历史数据</button>
           <span class="pv-hint" id="pvHint"></span>
         </div>
         <div class="pv-crumbs" id="pvCrumbs"></div>
@@ -2219,7 +2235,7 @@ const I18N = {
     apiCfgKey: "API Key",
     apiCfgReasoning: "思考强度",
     apiCfgHint: "不同供应商的「关闭思考」参数不一样（OpenAI: reasoning_effort=none；DeepSeek/智谱: thinking.type=disabled；通义: enable_thinking=false；Gemini: thinkingBudget=0；Anthropic: thinking.type=disabled），程序会自动换算。中转站一般按 OpenAI 兼容处理。",
-    dcTitle: "对话改草稿", dcClear: "清空", dcInputPh: "说一句话改草稿，比如：把头发改成红色 / 加点雨天氛围…", dcEmptyTxt: "说一句话，让 AI 帮你改草稿", dcReasoning: "思考强度",
+    dcTitle: "对话改草稿", hTitle: "历史数据", dcClear: "清空", dcInputPh: "说一句话改草稿，比如：把头发改成红色 / 加点雨天氛围…", dcEmptyTxt: "说一句话，让 AI 帮你改草稿", dcReasoning: "思考强度",
     dcApplied: "已应用", dcApply: "应用", dcRetry: "重答", dcBranch: "分支", dcDel: "删除",
     dcBranchNew: "新建分支", dcSent: "已发送", dcNoResult: "模型没有返回可用结果"},
   en: {
@@ -2313,7 +2329,7 @@ const I18N = {
     aiCrypto: "Top copyrights", aiSig: "Signature tags", aiUrl: "Homepage", aiRating: "Rating",
     aiEroRatio: "Ero ratio", aiSexTags: "Fetish focus", aiSoftTags: "Vibe", aiDeprecated: "Deprecated",
     aiArtlib: "Danbooru DB", aiLocal: "Local", aiEmpty: "(none)",
-    dcTitle: "Draft chat", dcClear: "Clear", dcInputPh: "Say something to edit the draft, e.g. make the hair red / add a rainy mood…", dcEmptyTxt: "Say something and let AI edit your draft", dcReasoning: "Reasoning",
+    dcTitle: "Draft chat", hTitle: "History", dcClear: "Clear", dcInputPh: "Say something to edit the draft, e.g. make the hair red / add a rainy mood…", dcEmptyTxt: "Say something and let AI edit your draft", dcReasoning: "Reasoning",
     dcApplied: "Applied", dcApply: "Apply", dcRetry: "Retry", dcBranch: "Branch", dcDel: "Delete",
     dcBranchNew: "New branch", dcSent: "Sent", dcNoResult: "Model returned no usable result",
 
@@ -8612,6 +8628,81 @@ window.addEventListener("DOMContentLoaded", ()=>{ setTimeout(()=>{ dcBind(); try
   window.addEventListener("DOMContentLoaded", ()=>setTimeout(initQClear, 600));
 })();
 
+
+// ══════════════════════════════════════════════════════════════════════
+// 历史数据面板（扩写历史 + 匹配的图）
+// ══════════════════════════════════════════════════════════════════════
+async function pvHistoryOpen(){
+  const ov = $("pvHistoryOverlay"); if(!ov) return;
+  ov.hidden = false;
+  const body = $("hBody"); if(body) body.innerHTML = '<div class="h-empty">' + (LANG === "en" ? "Loading…" : "加载中…") + '</div>';
+  try{
+    const r = await api("/api/expansion/history");
+    if(!r.ok){ if(body) body.innerHTML = '<div class="h-empty">' + esc(r.error || "加载失败") + '</div>'; return; }
+    const items = r.items || [];
+    renderHistory(items);
+    const sub = $("hSub");
+    if(sub) sub.textContent = LANG === "en" ? (items.length + " rounds") : (items.length + " 轮");
+  }catch(e){
+    if(body) body.innerHTML = '<div class="h-empty">加载失败</div>';
+  }
+}
+function renderHistory(items){
+  const body = $("hBody"); if(!body) return;
+  if(!items.length){
+    body.innerHTML = '<div class="h-empty">' + (LANG === "en" ? "No expansion history yet" : "还没有扩写历史") + '</div>';
+    return;
+  }
+  body.innerHTML = "";
+  items.forEach(h=>{
+    const d = document.createElement("div");
+    d.className = "h-item";
+    const ts = h.ts ? new Date(h.ts * 1000).toLocaleString() : "";
+    const kind = h.kind === "expand_detailed" ? "全类扩写" : "扩写";
+    const imgs = h.images || [];
+    d.innerHTML = `
+      <div class="h-head"><b>${esc(kind)}</b><span>${esc(ts)}</span></div>
+      ${h.draft ? `<div class="h-draft">${esc(h.draft.slice(0, 200))}</div>` : ""}
+      ${h.prompt ? `<div class="h-prompt">${esc(h.prompt.slice(0, 220))}</div>` : ""}
+      ${h.extra ? `<div class="h-none">额外要求：${esc(h.extra)}</div>` : ""}
+      ${imgs.length ? `<div class="h-imgs">${imgs.map(im => `<div class="h-img" data-file="${esc(im.file)}" title="${esc(im.file)}"><img loading="lazy" src="${thumbUrl(im.source || "comfyui", im.file, 64)}"></div>`).join("")}</div>` : `<div class="h-none">${LANG === "en" ? "No matching images" : "没有匹配到图"}</div>`}
+    `;
+    d.querySelectorAll(".h-img").forEach(el => {
+      el.onclick = ()=>{
+        const f = el.dataset.file;
+        const list = (imgs || []).filter(x => x.file);
+        if(!list.length) return;
+        let idx = list.findIndex(x => x.file === f);
+        if(idx < 0) idx = 0;
+        const PS = 200;
+        if(typeof lbUseCtx === "function"){
+          lbUseCtx({
+            key: "hist:" + (h.ts || idx),
+            grid: null, psize: PS, total: list.length, src: "comfyui",
+            page: () => 1,
+            loader: async () => list,
+            sync: null,
+          });
+          lbShow(idx);
+        } else {
+          showToast("图：" + f);
+        }
+      };
+    });
+    body.appendChild(d);
+  });
+}
+(function(){
+  window.addEventListener("DOMContentLoaded", ()=>{
+    const btn = document.getElementById("pvHistoryBtn");
+    if(btn) btn.onclick = pvHistoryOpen;
+    const cl = document.getElementById("hClose");
+    if(cl) cl.onclick = ()=>{ const ov = $("pvHistoryOverlay"); if(ov) ov.hidden = true; };
+    const ov = document.getElementById("pvHistoryOverlay");
+    if(ov) ov.addEventListener("click", (e)=>{ if(e.target === ov) ov.hidden = true; });
+  });
+})();
+
 </script>
 
 <!-- 通用小弹窗（输入用） -->
@@ -8745,6 +8836,19 @@ window.addEventListener("DOMContentLoaded", ()=>{ setTimeout(()=>{ dcBind(); try
       </div>
     </div>
   </aside>
+</div>
+
+
+<!-- 历史数据面板：扩写历史 + 匹配的图 -->
+<div class="pd-overlay" id="pvHistoryOverlay" hidden>
+  <div class="pd-sheet" style="width:min(1200px,94vw); height:min(84vh,86vh)">
+    <div class="pd-head">
+      <b data-i18n="hTitle">历史数据</b>
+      <span class="pd-sub" id="hSub"></span>
+      <button class="pd-x" id="hClose">✕</button>
+    </div>
+    <div class="pd-body" id="hBody"></div>
+  </div>
 </div>
 
 </body>
