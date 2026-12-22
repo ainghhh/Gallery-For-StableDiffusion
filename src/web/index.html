@@ -1537,9 +1537,32 @@
   }
   .pv-dacts{ display:flex; gap:5px; flex-wrap:wrap }
   .pv-dacts .iconbtn{ flex:1; font-size:12px; height:30px }
-  .pv-dtl{ font-size:11px; color:var(--dim); max-height:140px; overflow:auto }
-  .pv-dtl div{ display:flex; justify-content:space-between; gap:6px; padding:1px 0 }
-  .pv-dtl button{ border:none; background:none; color:var(--red,#e5484d); cursor:pointer; font-size:12px }
+  .pv-dtl{ font-size:11px; color:var(--dim); max-height:180px; overflow:auto; padding:2px 1px 2px 0 }
+  .pv-dtl:empty{ display:none }
+  /* 草稿 tag · 积木块（悬停显示 ★ 收藏 / ✕ 移除） */
+  .pv-chips{ display:flex; flex-wrap:wrap; gap:5px; align-content:flex-start }
+  .pv-dtl span.pv-chip{ display:inline-flex; align-items:center; gap:2px; max-width:100%;
+    padding:3px 5px 3px 8px; border-radius:6px;
+    background:color-mix(in srgb, var(--accent) 8%, var(--card));
+    border:1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+    box-shadow:inset 0 -1px 0 rgba(0,0,0,.07);
+    color:var(--txt); font-size:11.5px; line-height:1.5;
+    transition:border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out); }
+  .pv-dtl span.pv-chip:hover{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--card)); }
+  .pv-chip-text{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px; }
+  .pv-chip-w{ font-size:10px; color:var(--dim); margin-left:1px; }
+  .pv-dtl .chip-act{ width:16px; height:16px; padding:0; border:0; border-radius:4px; background:transparent;
+    display:inline-flex; align-items:center; justify-content:center; cursor:pointer; font-size:11px; line-height:1;
+    opacity:0; pointer-events:none; transition:opacity var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out); }
+  .pv-dtl .pv-chip:hover .chip-act, .pv-dtl .pv-chip:focus-within .chip-act{ opacity:1; pointer-events:auto; }
+  .pv-dtl .chip-fav{ color:var(--dim); }
+  .pv-dtl .chip-fav.on{ color:var(--star,#f5b301); }
+  .pv-dtl .chip-fav:hover{ color:var(--star,#f5b301); background:color-mix(in srgb, var(--star,#f5b301) 18%, transparent); }
+  .pv-dtl .chip-x{ color:var(--dim); }
+  .pv-dtl .chip-x:hover{ color:#fff; background:var(--red,#e5484d); }
+  .pv-dfoot{ display:flex; margin-top:2px }
+  .pv-dfoot .iconbtn{ flex:1; font-size:12px; height:30px }
+  .pv-dfoot .pv-history.on{ color:var(--accent) }
 
 </style>
 </head>
@@ -1819,7 +1842,6 @@
           <button class="iconbtn pv-expand" id="pvExpandBtn" title="用 DeepSeek 把草稿里的 tag 扩写成 MOSS 提示词">扩写</button>
           <button class="iconbtn pv-expand-d" id="pvExpandDBtn" title="全类扩写：遍历各大类，按配额挑不冲突的 tag，再走 MOSS 散文">全类扩写</button>
           <button class="iconbtn pv-chat" id="pvChatBtn" title="对话改草稿（分支/重答/删除）">对话改草稿</button>
-          <button class="iconbtn pv-history" id="pvHistoryBtn" title="历史数据（扩写记录 + 匹配的图）">历史数据</button>
           <span class="pv-hint" id="pvHint"></span>
         </div>
         <div class="pv-crumbs" id="pvCrumbs"></div>
@@ -1853,6 +1875,9 @@
           <button class="iconbtn" id="pvClearDraft">清空</button>
         </div>
         <div class="pv-dtl" id="pvDraftList"></div>
+        <div class="pv-dfoot">
+          <button class="iconbtn pv-history" id="pvHistoryBtn" data-i18n="hTitle" data-i18n-title="hTitleTip" title="历史数据（扩写记录 + 匹配的图）">历史数据</button>
+        </div>
       </aside>
     </div>
   </div>
@@ -3560,7 +3585,21 @@ function pauseVideos(root){
 }
 
 // ---------- 主题 ----------
-function applyTheme(t){ document.body.dataset.theme = t; try{ localStorage.setItem("gallery4comfyui-theme", t); }catch(e){} }
+// 原生窗口标题栏跟随主题（pywebview js_api：set_titlebar_theme）
+var _lastTbDark = null;
+function syncTitleBar(t){
+  try{
+    var dark = (t === "dark");
+    if(window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_titlebar_theme === "function"){
+      window.pywebview.api.set_titlebar_theme(dark).catch(function(){});
+      _lastTbDark = dark;
+    }
+  }catch(e){}
+}
+window.addEventListener("pywebviewready", function(){
+  try{ syncTitleBar(document.body.dataset.theme || "light"); }catch(e){}
+});
+function applyTheme(t){ document.body.dataset.theme = t; try{ localStorage.setItem("gallery4comfyui-theme", t); }catch(e){} syncTitleBar(t); }
 
 
 applyTheme(localStorage.getItem("gallery4comfyui-theme") || "light");
@@ -7112,27 +7151,142 @@ function pvLoadDraft(){
 function pvSaveDraft(){
   try{ localStorage.setItem(PV_LS, JSON.stringify({pos: PV.draftPos, neg: PV.draftNeg, extra: PV.extraReq})); }catch(e){}
 }
+// ── 草稿 tag 拆分（尊重括号）：(a, b:1.2), c → ["(a, b:1.2)","c"] ──
+function pvTopTokens(text){
+  const out = [];
+  const t = String(text || "");
+  let depth = 0, start = 0;
+  for(let i = 0; i <= t.length; i++){
+    const ch = i < t.length ? t[i] : ",";
+    if(ch === "(" || ch === "[" || ch === "{") depth++;
+    else if(ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
+    if(ch === "," && depth === 0){
+      let a = start, b = i;
+      while(a < b && /\s/.test(t[a])) a++;
+      while(b > a && /\s/.test(t[b-1])) b--;
+      if(b > a) out.push({ start: a, end: b, raw: t.slice(a, b) });
+      start = i + 1;
+    }
+  }
+  return out;
+}
+// ── 解析权重：(a, b:1.2) → {base:"a, b", weight:1.2, wrapped:true} ──
+function pvParseWeight(tok){
+  const t = String(tok || "").trim();
+  if(t.startsWith("(") && t.endsWith(")")){
+    let depth = 0, wraps = true;
+    for(let i = 0; i < t.length - 1; i++){
+      if(t[i] === "(") depth++;
+      else if(t[i] === ")"){
+        depth--;
+        if(depth === 0){ wraps = false; break; }
+      }
+    }
+    if(wraps && depth === 1){
+      const inner = t.slice(1, -1);
+      const m = inner.match(/^(.*):\s*([0-9]*\.?[0-9]+)\s*$/s);
+      if(m) return { base: m[1].trim(), weight: parseFloat(m[2]), wrapped: true };
+      return { base: inner.trim(), weight: 1.0, wrapped: true };
+    }
+  }
+  return { base: t, weight: 1.0, wrapped: false };
+}
+function pvFormatWeight(p, w){
+  w = Math.round(w * 10) / 10;
+  if(Math.abs(w - 1.0) < 1e-9) return p.base;      // 1.0 = 什么都不加
+  return "(" + p.base + ":" + w.toFixed(1) + ")";
+}
+// 纯 tag 名（去括号/权重），用于收藏
+function pvTagBare(tok){
+  const p = pvParseWeight(tok);
+  if(p.wrapped) return p.base.replace(/:\s*[0-9]*\.?[0-9]+\s*$/, "").trim();
+  return p.base;
+}
+// Ctrl + ↑/↓：改光标所在 tag 的权重（每次 0.1；括号内多个 tag → 整括号末尾加权重）
+function pvWeightKey(e){
+  if(!(e.ctrlKey || e.metaKey)) return;
+  if(e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const ta = e.target;
+  if(!ta || ta.tagName !== "TEXTAREA") return;
+  const text = ta.value;
+  const tokens = pvTopTokens(text);
+  if(!tokens.length) return;
+  const c = ta.selectionStart;
+  let tk = null;
+  for(const t of tokens){
+    if(c >= t.start && c <= t.end){ tk = t; break; }
+  }
+  if(!tk){
+    let best = Infinity;
+    for(const t of tokens){
+      const d = Math.min(Math.abs(c - t.start), Math.abs(c - t.end));
+      if(d < best){ best = d; tk = t; }
+    }
+  }
+  if(!tk) return;
+  e.preventDefault();
+  const p = pvParseWeight(tk.raw);
+  let w = Math.round((p.weight + (e.key === "ArrowUp" ? 0.1 : -0.1)) * 10) / 10;
+  if(w < 0.1) w = 0.1;
+  if(w > 2.0) w = 2.0;
+  const nu = pvFormatWeight(p, w);
+  if(nu === tk.raw) return;
+  const off = Math.min(c - tk.start, nu.length);
+  ta.value = text.slice(0, tk.start) + nu + text.slice(tk.end);
+  try{ ta.setSelectionRange(tk.start + off, tk.start + off); }catch(_e){}
+  // 触发原有 oninput（同步 PV.draftPos/draftNeg → 存 localStorage → 重渲染积木块）
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+}
+(function(){
+  const bind = ()=>{
+    ["pvPos", "pvNeg", "pvExpandOut", "pvExpandNeg"].forEach(id=>{
+      const el = document.getElementById(id);
+      if(el && !el.__pvWeightBound){
+        el.__pvWeightBound = true;
+        el.addEventListener("keydown", pvWeightKey);
+      }
+    });
+  };
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
+})();
+
 function pvRenderDraftCount(){
   $("pvDraftCount").textContent = (PV.draftPos ? 1 : 0) + (PV.draftNeg ? 1 : 0);
-  // 草稿里的 tag 列表
+  // 草稿里的 tag → 积木块（悬停显示 ★ 收藏 / ✕ 移除）
   const list = $("pvDraftList");
   if(!list) return;
-  const toks = (PV.draftPos || "").split(",").map(x=>x.trim()).filter(Boolean);
+  const toks = pvTopTokens(PV.draftPos || "");
+  const favs = (PV.userCustom && PV.userCustom.favs) || [];
+  const favSet = new Set(favs.map(x => String(x).toLowerCase()));
   list.innerHTML = "";
   toks.forEach((tk, i)=>{
-    const d = document.createElement("div");
-    d.innerHTML = `<span>${esc(tk)}</span><button data-i="${i}" title="移除">✕</button>`;
-    list.appendChild(d);
-  });
-  list.querySelectorAll("button").forEach(b=>{
-    b.onclick = ()=>{
-      const i = Number(b.dataset.i);
-      const arr = PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean);
+    const raw = tk.raw;
+    const p = pvParseWeight(raw);
+    const bare = pvTagBare(raw);
+    const d = document.createElement("span");
+    d.className = "pv-chip";
+    d.dataset.i = String(i);
+    d.title = raw;
+    const wBadge = Math.abs(p.weight - 1.0) > 1e-9
+      ? `<span class="pv-chip-w">×${p.weight.toFixed(1)}</span>` : "";
+    d.innerHTML = `<span class="pv-chip-text">${esc(raw)}</span>${wBadge}` +
+      `<button class="chip-act chip-fav${favSet.has(bare.toLowerCase()) ? " on" : ""}" title="${LANG === "en" ? "Favorite" : "收藏"}">★</button>` +
+      `<button class="chip-act chip-x" title="${LANG === "en" ? "Remove" : "移除"}">✕</button>`;
+    d.querySelector(".chip-x").onclick = (ev)=>{
+      ev.stopPropagation();
+      const arr = pvTopTokens(PV.draftPos || "").map(x => x.raw);
       arr.splice(i, 1);
       PV.draftPos = arr.join(", ");
-      $("pvPos").value = PV.draftPos;
+      const el = $("pvPos"); if(el) el.value = PV.draftPos;
       pvSaveDraft(); pvRenderDraftCount();
     };
+    d.querySelector(".chip-fav").onclick = async (ev)=>{
+      ev.stopPropagation();
+      if(typeof pvToggleFav === "function") await pvToggleFav(bare);
+      pvRenderDraftCount();
+    };
+    list.appendChild(d);
   });
 }
 function pvEnsure(){

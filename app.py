@@ -144,6 +144,54 @@ def acquire_single_instance():
         return True, None
 
 
+
+def _set_titlebar_dark(dark):
+    """用 DWM 设置原生标题栏的深色/浅色（Win10 1809+ / Win11 的 DWMWA_USE_IMMERSIVE_DARK_MODE）。"""
+    try:
+        import ctypes
+        hwnd = None
+        # 1) pywebview winforms 后端：BrowserView.instances[uid].Handle (WinForms Form)
+        try:
+            from webview.platforms import winforms as _wf
+            if W.get("win") is not None:
+                inst = None
+                try:
+                    inst = _wf.BrowserView.instances.get(W["win"].uid)
+                except Exception:
+                    pass
+                if inst is None:
+                    try:
+                        inst = list(_wf.BrowserView.instances.values())[0]
+                    except Exception:
+                        inst = None
+                if inst is not None:
+                    hwnd = ctypes.c_void_p(inst.Handle.ToInt64())
+        except Exception:
+            hwnd = None
+        if hwnd is None:
+            return False
+        v = 1 if dark else 0
+        try:
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(ctypes.c_int(v)), 4)
+        except Exception:
+            pass
+        try:
+            # 边框颜色（Win11：sync with theme 2 = dark / 1 = light）
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(ctypes.c_int(2 if dark else 1)), 4)
+        except Exception:
+            pass
+        return True
+    except Exception as e:
+        try:
+            log(f"标题栏主题设置失败: {e!r}")
+        except Exception:
+            pass
+        return False
+
+
+W = {"win": None}
+
+
 def main():
 
     # ---- 单实例：两个实例会抢同一个 WebView2 目录，窗口会假死 ----
@@ -181,7 +229,6 @@ def main():
                  if need_cfg else srv.url)
     log(f"首屏 = {'设置页' if need_cfg else '图库'}  {start_url}")
 
-    W = {"win": None}
 
     def _boot():
         time.sleep(1.0)
@@ -276,6 +323,12 @@ def main():
             return {"ok": True}
 
         # ---- 图库页 ----
+
+        def set_titlebar_theme(self, dark=False):
+            """前端主题切换时调用：设置原生标题栏深色/浅色。"""
+            ok = _set_titlebar_dark(bool(dark))
+            return {"ok": ok}
+
         def quit(self):
             log("页面请求退出")
             try:
