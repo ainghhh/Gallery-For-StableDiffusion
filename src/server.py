@@ -2049,6 +2049,9 @@ async def api_llm_recommend(request):
         excl = data.get("exclude") or []
         if isinstance(excl, str):
             excl = [x.strip() for x in excl.split(",") if x.strip()]
+        _scope = data.get("scope")
+        if not isinstance(_scope, dict):
+            _scope = None
         r = await _run_llm(LR.recommend,
             selected=data.get("selected", ""),
             negative=data.get("negative", ""),
@@ -2056,6 +2059,7 @@ async def api_llm_recommend(request):
             ctx=ctx,
             exclude=excl,
             extra_requirement=data.get("extra_requirement", ""),
+            scope=_scope,
         )
         return _json(r)
     except Exception as e:
@@ -2141,11 +2145,17 @@ async def api_llm_expand(request):
     except Exception:
         data = {}
     try:
+        _armor = bool(data.get("armor", False))
+        _elements = data.get("elements") or []
+        if not isinstance(_elements, list):
+            _elements = []
         r = await _run_llm(LR.expand,
             tags=data.get("tags", ""),
             negative=data.get("negative", ""),
             extra=data.get("extra", ""),
             style=data.get("style", ""),
+            armor=_armor,
+            elements=_elements,
         )
         try:
             if isinstance(r, dict) and r.get("ok"):
@@ -2156,6 +2166,7 @@ async def api_llm_expand(request):
                     "extra": data.get("extra", ""),
                     "prompt": r.get("prompt", "") or "",
                     "negative": r.get("negative", "") or "",
+                    "armor": _armor,
                     "ts": int(__import__("time").time()),
                 })
         except Exception:
@@ -2172,11 +2183,17 @@ async def api_llm_expand_detailed(request):
     except Exception:
         data = {}
     try:
+        _armor = bool(data.get("armor", False))
+        _elements = data.get("elements") or []
+        if not isinstance(_elements, list):
+            _elements = []
         r = await _run_llm(LR.expand_detailed,
             selected=data.get("selected", ""),
             negative=data.get("negative", ""),
             per_cat=int(data.get("per_cat", 5) or 5),
             extra_requirement=data.get("extra_requirement", ""),
+            armor=_armor,
+            elements=_elements,
         )
         try:
             if isinstance(r, dict) and r.get("ok"):
@@ -2187,6 +2204,7 @@ async def api_llm_expand_detailed(request):
                     "extra": data.get("extra_requirement", ""),
                     "prompt": r.get("prompt", "") or "",
                     "negative": r.get("negative", "") or "",
+                    "armor": _armor,
                     "ts": int(__import__("time").time()),
                 })
         except Exception:

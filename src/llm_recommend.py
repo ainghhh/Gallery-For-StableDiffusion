@@ -367,7 +367,7 @@ Rules you MUST follow:
 4. Actions in static result form ("shirt already pushed up above the waist"),
    NEVER present progressive ("she is pulling her shirt up") — present tense
    causes extra hands.
-5. Then the scene: specific place + materials + wear marks (not just "indoors").
+5. Then the scene: specific place + materials (not just "indoors").
 6. End with skin/material/grain + shadow lock (e.g. "realistic shadow falloff,
    zero flat front fill light").
 7. FORBIDDEN: quality words (masterpiece, best quality, 8k), booru tags
@@ -385,20 +385,62 @@ Rules you MUST follow:
     scene explicitly.
 11. Before output, self-check: every original tag name (or its clear English phrase)
     appears somewhere in the prompt. If any is missing, add it.
-12. Output ONLY a JSON object:
+12. The examples above are only format illustrations — never copy their wording, props, or specific phrases verbatim. Always write fresh, varied descriptions.
+13. Output ONLY a JSON object:
     {"prompt": "the English paragraph...", "negative": "the negative prompt..."}
     No markdown, no prose around it.
 """
 
 
 
-def expand(tags, negative="", extra="", count_hint="", style="", lang="en"):
-    """把 tag 串（或一句话）扩写成 MOSS-Image 英文散文提示词。"""
+def _elements_context(elements):
+    """元素框上下文：每个元素有独立的 name / prompt(提示词) / description。
+       只有存在非空元素时返回文本；没有元素时返回空串（调用方保持原样）。"""
+    if not isinstance(elements, (list, tuple)):
+        return ""
+    rows = []
+    for el in elements:
+        if not isinstance(el, dict):
+            continue
+        nm = str(el.get("name") or "").strip()[:120]
+        pr = str(el.get("prompt") or "").strip()[:3000]
+        ds = str(el.get("description") or "").strip()[:2000]
+        if not nm and not pr and not ds:
+            continue
+        lines = []
+        if nm:
+            lines.append("  name: %s" % nm)
+        if pr:
+            lines.append("  prompt tags: %s" % pr)
+        if ds:
+            lines.append("  description: %s" % ds)
+        rows.append("Element %d:\n%s" % (len(rows) + 1, "\n".join(lines)))
+    if not rows:
+        return ""
+    header = (
+        "SCENE ELEMENTS — DISTINCT ELEMENTS IN THE SAME IMAGE (user-provided; keep each element separate):\n"
+        "The global selected tags describe the overall scene/image. Each element below is a DIFFERENT character, "
+        "creature, or object. Its prompt tags belong ONLY to that element and its description explains what it is, "
+        "where it is, and how it relates to the scene or other elements.\n"
+        "CRITICAL — DISTINGUISH EVERY ELEMENT:\n"
+        "- Never merge, swap, drop, blur, or misattribute any element's tags or traits.\n"
+        "- Every prompt tag listed under an element must appear in the prompt and MUST be attached to that element only.\n"
+        "- In the prose, clearly identify and distinguish each element (by appearance, clothing, species, position, pose, action, role, etc.) so a reader can tell which details belong to which element.\n"
+        "- Use each element's description to guide its identity/role, and keep all elements consistent with the global selected tags and user instructions.\n"
+        "ELEMENTS:\n"
+    )
+    return header + "\n".join(rows) + "\nEND OF ELEMENTS (the global selected tags still apply to the whole scene)."
+
+
+def expand(tags, negative="", extra="", count_hint="", style="", lang="en", armor=False, elements=None):
+    """把 tag 串（或一句话）扩写成 MOSS-Image 英文散文提示词。
+       armor 参数仅为兼容旧接口保留，不产生任何效果。"""
     cfg = load_llm_cfg()
     if not cfg["key"]:
         return {"ok": False, "error": "未配置 API key（设置里填）"}
     tags = str(tags or "").strip()
-    if not tags:
+    _el_block = _elements_context(elements)
+    if not tags and not _el_block:
         return {"ok": False, "error": "草稿为空"}
     user = f"""Write a MOSS-Image prompt based on these selected tags / brief:
 
@@ -407,6 +449,12 @@ def expand(tags, negative="", extra="", count_hint="", style="", lang="en"):
 {("Extra instruction: " + extra) if extra else ""}
 {("Style: " + style) if style else ""}
 Return ONLY the JSON object {{"prompt": "...", "negative": "..."}}."""
+    if _el_block:
+        _marker = "\nReturn ONLY the JSON object"
+        _head, _sep, _tail = user.partition(_marker)
+        user = _head + "\n" + _el_block + _sep + _tail
+
+
     try:
         content = _call_api(cfg, [
             {"role": "system", "content": MOSS_SYSTEM},
@@ -415,7 +463,6 @@ Return ONLY the JSON object {{"prompt": "...", "negative": "..."}}."""
     except Exception as e:
         return {"ok": False, "error": f"调用失败: {str(e)[:200]}"}
 
-    # 解析 JSON（容忍 ```json 包裹）
     obj = _parse_json_object(content)
     if not obj:
         # 退一步：整个回复当 prompt
@@ -436,7 +483,8 @@ Return ONLY the JSON object {{"prompt": "...", "negative": "..."}}."""
             "Rewrite the prompt so EVERY one of these tags appears explicitly "
             "(plain English phrase is fine, no euphemism). Keep everything else.\n\n"
             "Previous prompt:\n" + prompt + "\n\n"
-            "Return ONLY the JSON object {\"prompt\": \"...\", \"negative\": \"...\"}."
+            + ((_el_block + "\n\n") if _el_block else "")
+            + "Return ONLY the JSON object {\"prompt\": \"...\", \"negative\": \"...\"}."
         )
         try:
             c2 = _call_api(cfg, [
@@ -493,7 +541,7 @@ BODY_GROUPS = ["皮肤", "身材", "脸型", "头发", "面部", "耳朵", "眉�
 CLOTHES_EXCLUDED = ["材质", "装饰", "花纹"]
 
 
-def expand_detailed(selected, negative="", per_cat=None, extra_requirement=""):
+def expand_detailed(selected, negative="", per_cat=None, extra_requirement="", armor=False, elements=None):
     cfg = load_llm_cfg()
     if not cfg["key"]:
         return {"ok": False, "error": "未配置 API key（设置里填）", "sections": []}
@@ -584,6 +632,9 @@ def expand_detailed(selected, negative="", per_cat=None, extra_requirement=""):
         + "\nSlots (pick N from each):\n" + cand_txt
         + "\nReturn the JSON object now."
     )
+    _el_block = _elements_context(elements)
+    if _el_block:
+        user_msg += "\n\n" + _el_block + "\nKeep the selected tags consistent with these elements where relevant."
     try:
         content = call_chat(cfg, sys_msg, user_msg, max_tokens=4000)
     except Exception as e:
@@ -652,7 +703,7 @@ def expand_detailed(selected, negative="", per_cat=None, extra_requirement=""):
 
     flat = [p["name"] for p in final]
     moss = expand(tags=", ".join(selected + flat), negative=negative,
-                  extra=extra_requirement, style="", lang="en")
+                  extra=extra_requirement, style="", lang="en", armor=armor, elements=elements)
     return {"ok": True, "sections": sec_map,
             "prompt": moss.get("prompt", "") if moss.get("ok") else "",
             "negative": moss.get("negative", "") if moss.get("ok") else negative,
@@ -755,7 +806,7 @@ def draft_chat(draft_pos="", draft_neg="", instruction="", history=None, reasoni
     return {"ok": True, "pos": pos, "neg": neg, "changes": changes}
 
 
-def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_requirement=""):
+def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_requirement="", scope=None):
     cfg = load_llm_cfg()
     if not cfg["key"]:
         return {"ok": False, "error": "未配置 DeepSeek API key（设置里填）", "items": []}
@@ -764,6 +815,28 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
     neg = (negative or "").strip()
     excl = [t.strip() for t in (exclude or []) if t and t.strip()]
     req = str(extra_requirement or "").strip()
+    _sc = scope if isinstance(scope, dict) else None
+    if _sc is not None:
+        _scoped = True
+        _sc_name = str(_sc.get("name") or "").strip()[:120]
+        _sc_prompt = str(_sc.get("prompt") or "").strip()[:3000]
+        _sc_prompt_low = _sc_prompt.lower()
+        _sc_desc = str(_sc.get("description") or "").strip()[:2000]
+        _sc_others = []
+        _raw_others = _sc.get("others")
+        if isinstance(_raw_others, list):
+            for _o in _raw_others[:30]:
+                if not isinstance(_o, dict):
+                    continue
+                _on = str(_o.get("name") or "").strip()[:120]
+                _op = str(_o.get("prompt") or "").strip()[:1200]
+                _od = str(_o.get("description") or "").strip()[:400]
+                if _on or _op or _od:
+                    _sc_others.append((_on, _op, _od))
+    else:
+        _scoped = False
+        _sc_name = _sc_desc = _sc_prompt = _sc_prompt_low = ""
+        _sc_others = []
     pop = _popular_in_ctx(ctx, limit=40)
 
     # 本地 tagmap（中文 + 兜底）
@@ -787,6 +860,8 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
             else:
                 continue
             if not name or name in seen or name in selected:
+                continue
+            if _scoped and _sc_prompt_low and re.search(r"(?<![a-z0-9_])" + re.escape(name) + r"(?![a-z0-9_])", _sc_prompt_low):
                 continue
             if excl and name in excl:
                 continue
@@ -813,6 +888,61 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
             popular_block=pop_block,
             count=need,
         )
+        if _scoped:
+            _others_lines = []
+            for _on, _op, _od in _sc_others:
+                _parts = []
+                if _on:
+                    _parts.append("name: %s" % _on)
+                if _op:
+                    _parts.append("prompt tags: %s" % _op)
+                if _od:
+                    _parts.append("description: %s" % _od)
+                if _parts:
+                    _others_lines.append("  - " + "; ".join(_parts))
+            _others_txt = "\n".join(_others_lines) if _others_lines else "  (none)"
+            _scope_header = (
+                "=== SCOPED RECOMMENDATION — TARGET ELEMENT ONLY (OVERRIDES THE GENERAL TASK BELOW) ===\n"
+                "You are recommending tags for ONE specific element in a larger scene, NOT for the whole image.\n\n"
+                "TARGET ELEMENT:\n"
+                "  name: %s\n"
+                "  current prompt tags (already assigned to this element; suggest ADDITIONAL tags, do not repeat these): %s\n"
+                "  description: %s\n\n"
+                "OTHER ELEMENTS (background reference only — their prompt tags and descriptions belong ONLY to them; do NOT recommend tags for them):\n%s\n\n"
+                "GLOBAL DRAFT (all context the user has given you; applies to the overall scene):\n"
+                "  positive tags: %s\n"
+                "  negative prompt: %s\n"
+                "  extra requirement: %s\n\n"
+                "STEP 1 — SELF-ANALYZE THE FULL CONTEXT AND DISTINGUISH ELEMENTS:\n"
+                "Decide yourself whether the global draft, the target's own prompt/description, and the other elements' entries "
+                "contain cues that distinguish this element from other characters/elements, for example: position, left/right, "
+                "foreground/background/center, camera angle/framing, pose/facing direction, gender, age, species, body type, "
+                "hair/eye/skin color, other appearance features, clothing/accessories/held objects, actions/relationships, or any "
+                "other explicit identifier. Compare the target against OTHER ELEMENTS' prompt tags/names/descriptions so you know "
+                "which traits belong to whom. Silently match the TARGET ELEMENT to the cues; use matching cues for the target and "
+                "never assign another element's distinct traits to the target. If cues conflict, trust the target's own prompt "
+                "tags/description for the target's traits and the global draft for overall scene consistency.\n\n"
+                "STEP 2 — RECOMMEND FOR THE TARGET ELEMENT, PRIORITY ORDER:\n"
+                "- You MUST output EXACTLY %d tags — never fewer and never just a handful. Do not pad with unrelated or generic scene tags; draw every tag from genuinely relevant tags for THIS element (identity, species, hair/eyes/skin, facial marks, age/build, clothing, accessories, held objects, pose, expression, action, role).\n"
+                "- ORDER IS CRITICAL: the FIRST 3 tags MUST be the 3 strongest tags that DISTINGUISH THIS ELEMENT and establish its recognizable identity against the OTHER ELEMENTS in this scene (compare the target with the other elements' names, prompts, and descriptions). Choose distinctive identity cues such as unique species/character type, distinguishing hair color/style, eye color, facial marks or scars, signature outfit, distinctive accessories/weapon/held object, or signature role/action. Do NOT waste the priority slots on generic tags. Order the 3 from strongest to weaker.\n"
+                "- After the first 3 priority tags, fill all remaining slots with NORMAL recommendations: other genuinely relevant tags for THIS element only (appearance details, clothing pieces, accessories, expression, pose, action, etc.).\n"
+                "- Stay consistent with the target's current prompt tags and description; do not contradict them.\n"
+                "- Do NOT suggest general scene/environment/lighting/camera tags unless they are intrinsic to the target element; do NOT suggest traits that clearly belong to another element.\n"
+                "- If no distinguishing cues exist, rely on the target's name, current prompt tags, and description only; never infer or steal traits from other characters.\n"
+                "- Never repeat tags already in the target's current prompt tags, the global draft, or excluded tags.\n"
+                "- Write the `why` for each tag as a short reason specific to the target element; for the first 3, explain why it distinguishes this element.\n"
+                % (_sc_name or "(unnamed)", _sc_prompt or "(none)", _sc_desc or "(none)", _others_txt,
+                   ", ".join(selected) if selected else "(none yet)", neg or "(none)",
+                   req or "(none)", need)
+            )
+            _old_task = ("Suggest %d MORE Danbooru tags that should be added next to make the prompt complete,\n"
+                         "specific and high-quality." % need)
+            _new_task = ("Suggest EXACTLY %d MORE Danbooru tags for ONLY the TARGET ELEMENT described above. "
+                         "Put the strongest distinguishing tags first, then other normal relevant tags; never return fewer." % need)
+            msg = msg.replace(_old_task, _new_task)
+            msg = msg.replace("Keep the suggestions faithful to the user's draft.",
+                              "Keep the suggestions faithful to the user's global draft and the target element.")
+            msg = _scope_header + "\n" + msg + "\n\nREMINDER: Return ONLY tags for the TARGET ELEMENT. Do not recommend tags for other elements or generic scene elements. Return a JSON array only."
         content = _call_api(cfg, [
             {"role": "system", "content": "You output only JSON arrays."},
             {"role": "user", "content": msg},
@@ -839,6 +969,13 @@ def recommend(selected, negative="", count=24, ctx=None, exclude=None, extra_req
             last_err = last_err or ("AI 没有给出新的 tag（%d/%d）" % (len(out), count))
             continue
 
+    if _scoped:
+        if len(out) == 0:
+            return {"ok": False,
+                    "error": (last_err or "AI 没有返回与该元素相关的 tag"),
+                    "items": [], "raw_count": 0, "scoped": True, "priority_count": 3}
+        return {"ok": True, "items": out[:count], "raw_count": len(out), "scoped": True,
+                "priority_count": 3, "short_by": max(0, count - len(out))}
     if len(out) < count:
         return {"ok": False,
                 "error": (last_err or ("AI 只返回了 %d/%d 条" % (len(out), count))),

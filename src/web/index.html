@@ -1049,8 +1049,8 @@
      提示词工作台（三栏：分类树 / 标签网格 / 草稿）
      ══════════════════════════════════════════════════════════════════ */
   .prompt-view{width:100%}
-  .pv-cols{display:grid; grid-template-columns:210px minmax(0,1fr) 300px; gap:12px; align-items:start}
-  @media (max-width:1100px){ .pv-cols{grid-template-columns:1fr} }
+  .pv-cols{display:grid; grid-template-columns:210px minmax(0,1fr) clamp(340px, 30vw, 410px); gap:12px; align-items:start}
+  @media (max-width:1100px){ .pv-cols{grid-template-columns:1fr} .pv-side, .pv-draft{position:static; max-height:none; overflow:visible} }
 
   /* 左：分类树 */
 
@@ -1163,7 +1163,7 @@
 
   /* ═══ 分类树（三级）：大类 → 父组 → 子组 ═══ */
   .pv-side{
-    max-height:calc(100vh - 220px); overflow:auto; padding:6px 6px 10px;
+    position:sticky; top:10px; max-height:calc(100vh - 80px); overflow:auto; padding:6px 6px 10px;
     background:var(--card); border:1px solid var(--line); border-radius:12px;
     font-size:12.5px;
   }
@@ -1269,11 +1269,12 @@
   @keyframes pvSheetIn{ from{transform:translateY(10px) scale(.985); opacity:0} to{transform:none; opacity:1} }
 
   /* 滚动条：细、圆、低调 */
-  .pv-side::-webkit-scrollbar, .pv-main::-webkit-scrollbar,
+  .pv-side::-webkit-scrollbar, .pv-main::-webkit-scrollbar, .pv-draft::-webkit-scrollbar,
   .pv-dtl::-webkit-scrollbar{ width:7px; height:7px }
-  .pv-side::-webkit-scrollbar-thumb, .pv-main::-webkit-scrollbar-thumb,
+  .pv-side::-webkit-scrollbar-thumb, .pv-main::-webkit-scrollbar-thumb, .pv-draft::-webkit-scrollbar-thumb,
   .pv-dtl::-webkit-scrollbar-thumb{
     background:color-mix(in srgb, var(--line) 75%, transparent); border-radius:9px; }
+  .pv-draft::-webkit-scrollbar-track{ background:transparent }
   .pv-side::-webkit-scrollbar-thumb:hover{ background:var(--dim) }
 
   /* ★ 收藏 分类：金色左条 */
@@ -1521,7 +1522,9 @@
 
   /* 右：草稿 */
   .pv-draft{
-    position:sticky; top:8px; padding:10px;
+    position:sticky; top:10px; padding:10px 10px 14px;
+    max-height:calc(100vh - 80px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+    scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--line) 75%, transparent) transparent;
     background:var(--card); border:1px solid var(--line); border-radius:12px;
     display:flex; flex-direction:column; gap:6px;
   }
@@ -1539,6 +1542,18 @@
   .pv-dacts .iconbtn{ flex:1; font-size:12px; height:30px }
   .pv-dtl{ font-size:11px; color:var(--dim); max-height:180px; overflow:auto; padding:2px 1px 2px 0 }
   .pv-dtl:empty{ display:none }
+  .pv-dtl[hidden]{ display:none }
+  /* 已选 tag：折叠区（默认折叠，只显示一行标题+数量） */
+  .pv-dtags{ display:flex; flex-direction:column; gap:5px; }
+  .pv-dtags[hidden]{ display:none; }
+  .pv-dtags-head{ display:flex; align-items:center; gap:6px; width:100%; padding:5px 8px; border:1px solid var(--line);
+    border-radius:7px; background:color-mix(in srgb, var(--accent) 4%, transparent); color:var(--dim);
+    font-size:11px; cursor:pointer; text-align:left; }
+  .pv-dtags-head:hover{ border-color:var(--accent); color:var(--txt); }
+  .pv-dtags-caret{ width:10px; text-align:center; color:var(--accent); font-size:11px; }
+  .pv-dtags-title{ font-weight:600; color:var(--txt); }
+  .pv-dtags-count{ padding:0 5px; border-radius:8px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); font-weight:600; }
+  .pv-dtags-hint{ margin-left:auto; color:var(--dim); font-size:10px; opacity:.85; }
   /* 草稿 tag · 积木块（悬停显示 ★ 收藏 / ✕ 移除） */
   .pv-chips{ display:flex; flex-wrap:wrap; gap:5px; align-content:flex-start }
   .pv-dtl span.pv-chip{ display:inline-flex; align-items:center; gap:2px; max-width:100%;
@@ -1564,6 +1579,66 @@
   .pv-dfoot .iconbtn{ flex:1; font-size:12px; height:30px }
   .pv-dfoot .pv-history.on{ color:var(--accent) }
 
+
+  /* 元素框：每个元素一整行，自带独立提示词框和描述 */
+  .pv-elements{ display:flex; flex-direction:column; gap:6px; margin-top:4px; padding:6px;
+    border:1px solid var(--line); border-radius:9px; background:color-mix(in srgb, var(--accent) 3%, var(--bg)); }
+  .pv-el-current{ display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; color:var(--dim); }
+  .pv-el-current[hidden]{ display:none; }
+  .pv-el-current b{ color:var(--accent); font-weight:600; margin-left:2px; }
+  .pv-el-current button{ border:0; background:transparent; color:var(--accent); font-size:11px; cursor:pointer; padding:0; }
+  .pv-el-current button:hover{ text-decoration:underline; }
+  .pv-el-list{ display:flex; flex-direction:column; gap:6px; padding-right:1px; }
+  .pv-el-list[hidden]{ display:none; }
+  .pv-el-item{ display:flex; flex-direction:column; gap:4px; padding:6px; border:1px solid var(--line);
+    border-radius:8px; background:var(--card); }
+  .pv-el-item.on{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 7%, var(--card));
+    box-shadow:inset 2px 0 0 var(--accent); }
+  .pv-el-head{ display:flex; align-items:center; gap:5px; }
+  .pv-el-pick{ flex:0 0 auto; width:22px; height:22px; padding:0; border:1px solid var(--line); border-radius:50%;
+    background:var(--bg); color:var(--dim); font-size:12px; line-height:1; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; }
+  .pv-el-pick:hover{ border-color:var(--accent); color:var(--accent); }
+  .pv-el-item.on .pv-el-pick{ border-color:var(--accent); background:var(--accent); color:#fff; }
+  .pv-el-name{ flex:1 1 auto; min-width:0; height:24px; padding:2px 6px; border:1px solid var(--line);
+    border-radius:6px; background:var(--bg); color:var(--txt); font-size:11.5px; outline:none; }
+  .pv-el-name:focus{ border-color:var(--accent); }
+  .pv-el-tag{ flex:0 0 auto; font-size:10.5px; color:var(--dim); cursor:pointer; }
+  .pv-el-item.on .pv-el-tag{ color:var(--accent); font-weight:600; }
+  .pv-el-item textarea{ width:100%; resize:vertical; padding:5px 7px; border:1px solid var(--line); border-radius:7px;
+    background:var(--bg); color:var(--txt); font-size:11.5px; line-height:1.5; outline:none; font-family:inherit; }
+  .pv-el-item textarea:focus{ border-color:var(--accent); }
+  .pv-el-item textarea.pv-el-prompt{ min-height:52px; }
+  .pv-el-item textarea.pv-el-desc{ min-height:34px; font-size:11px; }
+  .pv-el-item textarea::placeholder{ color:var(--dim); opacity:.85; }
+  .pv-el-add{ width:100%; display:block; height:30px; padding:0 8px; border:1px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-radius:7px; background:color-mix(in srgb, var(--accent) 4%, transparent); color:var(--txt);
+    font-size:12px; cursor:pointer;
+    transition:border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+  .pv-el-add:hover{ border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 9%, transparent); }
+  .pv-el-menu{ position:fixed; z-index:1200; min-width:190px; padding:4px; background:var(--card);
+    border:1px solid var(--line); border-radius:9px; box-shadow:0 8px 28px rgba(0,0,0,.28);
+    display:flex; flex-direction:column; gap:1px; }
+  .pv-el-menu[hidden]{ display:none; }
+  .pv-el-menu button{ display:block; width:100%; text-align:left; padding:6px 9px; border:0; border-radius:6px;
+    background:transparent; color:var(--txt); font-size:12px; cursor:pointer; white-space:nowrap; }
+  .pv-el-menu button:hover{ background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  .pv-el-menu button.danger{ color:var(--red,#e5484d); }
+  .pv-el-menu button.danger:hover{ background:color-mix(in srgb, var(--red,#e5484d) 14%, transparent); }
+  /* 限定推荐：前 3 条优先区分该元素的推荐卡 → 红框 */
+  .pv-tag.pv-rec.pv-rec-pri{
+    border-color:#e5484d;
+    background:linear-gradient(180deg, rgba(229,72,77,.13), rgba(229,72,77,.04) 60%, var(--card));
+    box-shadow:0 0 0 1px rgba(229,72,77,.28) inset, 0 4px 14px rgba(229,72,77,.14);
+  }
+  .pv-tag.pv-rec.pv-rec-pri::before{ background:linear-gradient(90deg, #e5484d, transparent 75%); }
+  .pv-tag.pv-rec.pv-rec-pri .pv-meta span:first-child{ color:#e5484d; font-weight:700; }
+  .pv-tag.pv-rec.pv-rec-pri .pv-why{ color:#c9474d; }
+  .pv-tag.pv-rec.pv-rec-pri.pv-rec-done{
+    border-color:var(--line); box-shadow:none; background:var(--card);
+  }
+  .pv-tag.pv-rec.pv-rec-pri.pv-rec-done .pv-meta span:first-child{ color:var(--dim); }
+  .pv-tag.pv-rec.pv-rec-pri.pv-rec-done .pv-why{ color:var(--dim); }
 </style>
 </head>
 <body data-theme="light">
@@ -1853,7 +1928,7 @@
         <div class="pv-more" id="pvMore" hidden><button class="iconbtn" id="pvMoreBtn">加载更多</button></div>
       </section>
       <!-- 右：草稿 -->
-      <aside class="pv-draft">
+      <aside class="pv-draft" id="pvDraftPanel">
         <div class="pv-dhead">草稿 <span id="pvDraftCount">0</span></div>
         <div class="pv-expand-box" id="pvExpandBox" hidden>
           <div class="pv-expand-hd"><span>扩写结果（MOSS）</span><button class="pv-expand-x" id="pvExpandClose">✕</button></div>
@@ -1874,7 +1949,27 @@
           <button class="iconbtn" id="pvCopyNeg">复制负向</button>
           <button class="iconbtn" id="pvClearDraft">清空</button>
         </div>
-        <div class="pv-dtl" id="pvDraftList"></div>
+        <div class="pv-dtags" id="pvDraftTags" hidden>
+          <button type="button" class="pv-dtags-head" id="pvDraftTagsToggle" aria-expanded="false" title="展开/折叠已选 tag">
+            <span class="pv-dtags-caret" id="pvDraftTagsCaret">▸</span>
+            <span class="pv-dtags-title">已选 tag</span>
+            <span class="pv-dtags-count" id="pvDraftTagsCount">0</span>
+            <span class="pv-dtags-hint" id="pvDraftTagsHint">点击展开</span>
+          </button>
+          <div class="pv-dtl" id="pvDraftList" hidden></div>
+        </div>
+        <div class="pv-elements" id="pvElements">
+          <div class="pv-el-current" id="pvElCurrent" hidden>
+            <span>当前输入：<b id="pvElCurrentName"></b></span>
+            <button type="button" id="pvElBackGlobal" hidden title="取消选中，回到全局提示词">切回全局</button>
+          </div>
+          <div class="pv-el-list" id="pvElList" hidden></div>
+          <button type="button" class="pv-el-add" id="pvElAdd" title="添加元素（人物 / 物品 / 动物…）">＋ 添加元素</button>
+        </div>
+        <div class="pv-el-menu" id="pvElMenu" hidden>
+          <button type="button" id="pvElMenuScope">🎯 限定推荐到此元素</button>
+          <button type="button" id="pvElMenuDel" class="danger">🗑 删除元素</button>
+        </div>
         <div class="pv-dfoot">
           <button class="iconbtn pv-history" id="pvHistoryBtn" data-i18n="hTitle" data-i18n-title="hTitleTip" title="历史数据（扩写记录 + 匹配的图）">历史数据</button>
         </div>
@@ -2642,6 +2737,16 @@ const TEXT_EN = {
  "只看收藏": "Favorites only",
  "只看收藏画师": "Favorited artists only",
  "只看有图": "With image only",
+ "当前输入：": "Input target: ",
+ "切回全局": "Back to global",
+ "已选 tag": "Selected tags",
+ "点击展开": "show",
+ "点击折叠": "hide",
+ "★ 优先区分": "★ Key trait",
+ "前 3 条红框优先区分": "top 3 red = key traits",
+ "＋ 添加元素": "+ Add element",
+ "🎯 推荐限定：": "🎯 Limited to:",
+ "恢复全局": "Global",
  "只看画师": "Artists only",
  "只看画师串": "Chains only",
  "同人角色专精": "Fan character specialists",
@@ -7134,23 +7239,323 @@ const PV = {
   llmTimer: null,         // 定时器
   llmBusy: false,         // 正在请求
   draftPos: "", draftNeg: "", extraReq: "",
+  draftTagsOpen: false,   // 已选 tag 折叠状态（默认折叠）
+  elements: [],           // 元素框：[{id, name, prompt, description}]
+  scopeId: "",            // 当前选中的元素 id（空 = 全局）；选中后加词/推荐都针对它
+  _elRefreshTimer: null,
+  _llmNeedRefresh: false,
 };
 const PV_LS = "gallery4comfyui-prompt-draft";
 let PV_LOADING_MORE = false;
 
 function pvLoadDraft(){
+  PV.elements = [];
+  PV.scopeId = "";
   try{
     const raw = localStorage.getItem(PV_LS);
-    if(raw){ const o = JSON.parse(raw); PV.draftPos = o.pos || ""; PV.draftNeg = o.neg || ""; PV.extraReq = o.extra || ""; }
-  }catch(e){}
+    if(raw){
+      const o = JSON.parse(raw);
+      PV.draftPos = o.pos || ""; PV.draftNeg = o.neg || ""; PV.extraReq = o.extra || "";
+      PV.elements = pvElementsSanitize(o.elements || []);
+      PV.scopeId = (o.scopeId && PV.elements.some(e => e.id === o.scopeId)) ? String(o.scopeId) : "";
+    }
+  }catch(e){ PV.elements = []; PV.scopeId = ""; }
   $("pvPos").value = PV.draftPos;
   $("pvNeg").value = PV.draftNeg;
   if($("pvExtra")) $("pvExtra").value = PV.extraReq || "";
+  pvRenderElements();
   pvRenderDraftCount();
 }
 function pvSaveDraft(){
-  try{ localStorage.setItem(PV_LS, JSON.stringify({pos: PV.draftPos, neg: PV.draftNeg, extra: PV.extraReq})); }catch(e){}
+  try{
+    localStorage.setItem(PV_LS, JSON.stringify({
+      pos: PV.draftPos, neg: PV.draftNeg, extra: PV.extraReq,
+      elements: PV.elements || [], scopeId: PV.scopeId || ""
+    }));
+  }catch(e){}
 }
+// ══════════════════════════════════════════════════════════════
+// 元素框：每个元素一行（名称 + 独立提示词框 + 描述）
+// 选中某行后：点 tag / 加推荐词 都进入这一行；推荐也只针对它。
+// 没有任何选中（默认）：一切按原来的全局草稿走，与旧版完全一致。
+// ══════════════════════════════════════════════════════════════
+function _pvElT(zh, en){ return (typeof LANG !== "undefined" && LANG === "en") ? en : zh; }
+function pvElementsSanitize(arr){
+  if(!Array.isArray(arr)) return [];
+  const out = [], seen = new Set();
+  arr.forEach((e, i)=>{
+    if(!e || typeof e !== "object") return;
+    let id = String(e.id || "").trim();
+    if(!id || seen.has(id)) id = "el_" + Date.now().toString(36) + "_" + i;
+    seen.add(id);
+    out.push({
+      id: id,
+      name: String(e.name == null ? "" : e.name),
+      prompt: String(e.prompt == null ? "" : e.prompt),
+      description: String(e.description == null ? (e.desc == null ? "" : e.desc) : e.description)
+    });
+  });
+  return out;
+}
+function pvActiveElement(){
+  if(!PV.scopeId) return null;
+  return (PV.elements || []).find(e => e.id === PV.scopeId) || null;
+}
+function pvElementDisplayName(el){
+  const n = String((el && el.name) || "").trim();
+  return n || _pvElT("未命名元素", "Unnamed element");
+}
+function pvElementsForAI(){
+  return (PV.elements || []).filter(e => String(e.name || "").trim() || String(e.prompt || "").trim() || String(e.description || "").trim())
+    .map(e => ({ name: String(e.name || "").trim(), prompt: String(e.prompt || "").trim(), description: String(e.description || "").trim() }));
+}
+function pvElementsFields(){
+  const e = pvElementsForAI();
+  return e.length ? { elements: e } : {};
+}
+function pvScopePayload(){
+  const el = pvActiveElement();
+  if(!el) return null;
+  return {
+    id: el.id,
+    name: String(el.name || "").trim(),
+    prompt: String(el.prompt || "").trim(),
+    description: String(el.description || "").trim(),
+    others: (PV.elements || []).filter(x => x.id !== el.id)
+      .map(x => ({ name: String(x.name || "").trim(), prompt: String(x.prompt || "").trim(), description: String(x.description || "").trim() }))
+      .filter(x => x.name || x.prompt || x.description)
+  };
+}
+function pvRefreshGridSel(){
+  const el = pvActiveElement();
+  const txt = el ? (el.prompt || "") : (PV.draftPos || "");
+  document.querySelectorAll("#pvGrid .pv-tag[data-name]").forEach(d => {
+    const has = txt.includes(d.dataset.name);
+    d.classList.toggle("sel", has);
+    if(d.classList.contains("pv-rec")) d.classList.toggle("pv-rec-done", has);
+  });
+}
+function pvUpdateElCurrent(){
+  const cur = $("pvElCurrent"), nm = $("pvElCurrentName"), back = $("pvElBackGlobal");
+  if(!cur) return;
+  const els = PV.elements || [];
+  cur.hidden = els.length === 0;
+  const active = pvActiveElement();
+  if(nm) nm.textContent = active ? pvElementDisplayName(active) : _pvElT("全局提示词", "Global prompt");
+  if(back){
+    back.hidden = !active;
+    back.textContent = _pvElT("切回全局", "Back to global");
+  }
+}
+function pvElHideMenu(){ const m = $("pvElMenu"); if(m) m.hidden = true; }
+function pvElShowMenu(id, x, y){
+  const el = (PV.elements || []).find(e => e.id === id);
+  const m = $("pvElMenu"); if(!el || !m) return;
+  window.__pvElMenuId = id;
+  const sb = $("pvElMenuScope"), db = $("pvElMenuDel");
+  if(sb) sb.textContent = (PV.scopeId === id)
+    ? _pvElT("✓ 取消限定（恢复全局）", "✓ Remove limit (back to global)")
+    : _pvElT("🎯 限定推荐到此元素", "🎯 Limit recommendations to this element");
+  if(db) db.textContent = _pvElT("🗑 删除元素", "🗑 Delete element");
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  let left = x, top = y;
+  if(left + r.width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - r.width - 8);
+  if(top + r.height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - r.height - 8);
+  m.style.left = left + "px"; m.style.top = top + "px";
+}
+function pvRenderElements(){
+  const list = $("pvElList");
+  if(!list) return;
+  const els = PV.elements || [];
+  if(PV.scopeId && !els.some(e => e.id === PV.scopeId)) PV.scopeId = "";
+  list.innerHTML = "";
+  els.forEach(el => {
+    const item = document.createElement("div");
+    item.className = "pv-el-item" + (el.id === PV.scopeId ? " on" : "");
+    item.dataset.id = el.id;
+    // 头部：选中圆钮 + 名称输入 + 状态
+    const head = document.createElement("div"); head.className = "pv-el-head";
+    head.title = _pvElT("右键：限定推荐 / 删除元素；点左侧圆钮选中此行", "Right-click: limit recs / delete; click the left circle to select this row");
+    const pick = document.createElement("button");
+    pick.type = "button"; pick.className = "pv-el-pick";
+    pick.textContent = el.id === PV.scopeId ? "●" : "○";
+    pick.title = el.id === PV.scopeId
+      ? _pvElT("已选中：点一下取消选中，回到全局提示词", "Selected: click to unselect and return to global prompt")
+      : _pvElT("选中这个元素（之后加的 tag 和推荐都针对它）", "Select this element (tags/recommendations then target it)");
+    pick.addEventListener("click", ()=>pvElToggleScope(el.id));
+    head.appendChild(pick);
+    const nameInp = document.createElement("input");
+    nameInp.type = "text"; nameInp.className = "pv-el-name";
+    nameInp.value = el.name || "";
+    nameInp.placeholder = _pvElT("名称（可留空）", "Name (optional)");
+    nameInp.addEventListener("input", ()=>{
+      el.name = nameInp.value;
+      pvSaveDraft();
+      pvUpdateElCurrent();
+      if(el.id === PV.scopeId) pvScheduleScopeRefresh();
+    });
+    nameInp.addEventListener("keydown", ev => { if(ev.key === "Enter"){ ev.preventDefault(); nameInp.blur(); } });
+    head.appendChild(nameInp);
+    const tag = document.createElement("span");
+    tag.className = "pv-el-tag";
+    tag.textContent = el.id === PV.scopeId ? _pvElT("输入中", "Active") : _pvElT("未选中", "Idle");
+    tag.addEventListener("click", ()=>pvElToggleScope(el.id));
+    head.appendChild(tag);
+    head.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); pvElShowMenu(el.id, ev.clientX, ev.clientY); });
+    item.addEventListener("contextmenu", ev => {
+      if(ev.target.closest("input,textarea")) return;
+      ev.preventDefault(); ev.stopPropagation(); pvElShowMenu(el.id, ev.clientX, ev.clientY);
+    });
+    item.appendChild(head);
+    // 独立提示词框
+    const pta = document.createElement("textarea");
+    pta.className = "pv-el-prompt";
+    pta.spellcheck = false;
+    pta.placeholder = _pvElT("元素提示词：选中此行后，点 tag / 推荐词都会加到这里…", "Element prompt: select this row, then clicked tags/recommendations are added here…");
+    pta.value = el.prompt || "";
+    pta.addEventListener("input", ()=>{
+      el.prompt = pta.value;
+      pvSaveDraft();
+      if(el.id === PV.scopeId){ pvRefreshGridSel(); pvScheduleScopeRefresh(); }
+    });
+    pta.addEventListener("keydown", pvWeightKey);
+    item.appendChild(pta);
+    // 描述（可选）
+    const dta = document.createElement("textarea");
+    dta.className = "pv-el-desc";
+    dta.spellcheck = false;
+    dta.placeholder = _pvElT("描述（可选）：外貌、性格、身份、和其他元素的关系…", "Description (optional): appearance, personality, role, relationship to other elements…");
+    dta.value = el.description || "";
+    dta.addEventListener("input", ()=>{
+      el.description = dta.value;
+      pvSaveDraft();
+      if(el.id === PV.scopeId) pvScheduleScopeRefresh();
+    });
+    item.appendChild(dta);
+    list.appendChild(item);
+  });
+  list.hidden = els.length === 0;
+  pvUpdateElCurrent();
+  const addBtn = $("pvElAdd");
+  if(addBtn) addBtn.textContent = _pvElT("＋ 添加元素", "＋ Add element");
+}
+function pvElAddEl(){
+  const els = PV.elements || [];
+  const used = new Set(els.map(e => String(e.name || "").trim().toLowerCase()).filter(Boolean));
+  let n = els.length + 1, guard = 0, name;
+  do { name = _pvElT("元素 ", "Element ") + n; n++; guard++; } while(used.has(name.trim().toLowerCase()) && guard < 1000);
+  const el = {
+    id: "el_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+    name: name,
+    prompt: "",
+    description: ""
+  };
+  els.push(el);
+  PV.elements = els;
+  pvSaveDraft();
+  pvRenderElements();
+  const row = [...document.querySelectorAll("#pvElList .pv-el-item")].find(x => x.dataset.id === el.id);
+  if(row){
+    const ni = row.querySelector(".pv-el-name");
+    if(ni) setTimeout(()=>{ try{ ni.focus(); ni.select(); }catch(_e){} }, 0);
+  }
+  if(row) setTimeout(()=>{ try{ row.scrollIntoView({block:"nearest"}); }catch(_e){} }, 0);
+  if(PV.scopeId) pvScheduleScopeRefresh();
+}
+function pvScheduleScopeRefresh(){
+  if(!PV.scopeId && !PV._elRefreshTimer) return;
+  if(PV._elRefreshTimer){ clearTimeout(PV._elRefreshTimer); PV._elRefreshTimer = null; }
+  if(!PV.scopeId) return;
+  PV._elRefreshTimer = setTimeout(()=>{
+    PV._elRefreshTimer = null;
+    if(PV.scopeId) pvOnScopeChanged();
+  }, 650);
+}
+function pvElToggleScope(id){
+  const was = PV.scopeId === id;
+  PV.scopeId = was ? "" : (id || "");
+  if(PV._elRefreshTimer){ clearTimeout(PV._elRefreshTimer); PV._elRefreshTimer = null; }
+  pvSaveDraft();
+  pvRenderElements();
+  pvRefreshGridSel();
+  pvOnScopeChanged();
+  const el = (PV.elements || []).find(e => e.id === PV.scopeId);
+  showToast(PV.scopeId ? (_pvElT("已选中元素：", "Selected element: ") + pvElementDisplayName(el)) : _pvElT("已切回全局提示词", "Back to global prompt"));
+}
+function pvDeleteElement(id){
+  const idx = (PV.elements || []).findIndex(e => e.id === id);
+  if(idx < 0) return;
+  const el = PV.elements[idx];
+  const nm = pvElementDisplayName(el);
+  const was = PV.scopeId === id;
+  PV.elements.splice(idx, 1);
+  if(was) PV.scopeId = "";
+  if(PV._elRefreshTimer){ clearTimeout(PV._elRefreshTimer); PV._elRefreshTimer = null; }
+  pvSaveDraft();
+  pvRenderElements();
+  pvRefreshGridSel();
+  if(was || PV.scopeId) pvOnScopeChanged();
+  showToast("已删除元素：" + nm);
+}
+function pvOnScopeChanged(){
+  // 选中目标/限定变了：清掉旧推荐卡 + 最近 3 轮记录；如果推荐开着就重拉一轮
+  if(PV._elRefreshTimer){ clearTimeout(PV._elRefreshTimer); PV._elRefreshTimer = null; }
+  const grid = $("pvGrid");
+  if(grid) [...grid.querySelectorAll(".pv-tag.pv-rec")].forEach(c => c.remove());
+  PV.recs = [];
+  PV.recHistory = [];
+  const hd = $("pvRecHd"); if(hd) hd.hidden = true;
+  if(PV.llmOn){
+    if(PV.llmBusy) PV._llmNeedRefresh = true;
+    else pvLlmTick();
+  }
+}
+(function initPvElementsUI(){
+  function bind(){
+    const add = $("pvElAdd");
+    if(add && !add.__pvElBound){
+      add.__pvElBound = true;
+      add.addEventListener("click", pvElAddEl);
+    }
+    const back = $("pvElBackGlobal");
+    if(back && !back.__pvElBound){
+      back.__pvElBound = true;
+      back.addEventListener("click", ()=>{ if(PV.scopeId) pvElToggleScope(PV.scopeId); });
+    }
+    const sc = $("pvElMenuScope");
+    if(sc && !sc.__pvElBound){
+      sc.__pvElBound = true;
+      sc.addEventListener("click", ()=>{
+        const mid = window.__pvElMenuId || "";
+        pvElHideMenu();
+        if(mid) pvElToggleScope(mid);
+      });
+    }
+    const del = $("pvElMenuDel");
+    if(del && !del.__pvElBound){
+      del.__pvElBound = true;
+      del.addEventListener("click", ()=>{
+        const mid = window.__pvElMenuId || "";
+        pvElHideMenu();
+        if(mid) pvDeleteElement(mid);
+      });
+    }
+    if(!document.__pvElDocBound){
+      document.__pvElDocBound = true;
+      document.addEventListener("mousedown", (ev)=>{
+        const m = $("pvElMenu");
+        if(m && !m.hidden && !m.contains(ev.target)) pvElHideMenu();
+      }, true);
+      document.addEventListener("keydown", (ev)=>{ if(ev.key === "Escape") pvElHideMenu(); });
+      window.addEventListener("resize", pvElHideMenu);
+      window.addEventListener("scroll", pvElHideMenu, true);
+    }
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
+})();
+
 // ── 草稿 tag 拆分（尊重括号）：(a, b:1.2), c → ["(a, b:1.2)","c"] ──
 function pvTopTokens(text){
   const out = [];
@@ -7288,7 +7693,35 @@ function pvRenderDraftCount(){
     };
     list.appendChild(d);
   });
+  pvSyncDraftTagsFold();
 }
+function pvSyncDraftTagsFold(){
+  const wrap = $("pvDraftTags"), btn = $("pvDraftTagsToggle"), list = $("pvDraftList");
+  const cnt = $("pvDraftTagsCount"), caret = $("pvDraftTagsCaret"), hint = $("pvDraftTagsHint");
+  if(!wrap) return;
+  const toks = pvTopTokens(PV.draftPos || "");
+  const n = toks.length;
+  wrap.hidden = n === 0;
+  if(cnt) cnt.textContent = n;
+  const open = !!PV.draftTagsOpen;
+  if(btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if(caret) caret.textContent = open ? "▾" : "▸";
+  if(list) list.hidden = !(open && n > 0);
+  if(hint) hint.textContent = open ? _pvElT("点击折叠", "hide") : _pvElT("点击展开", "show");
+}
+(function initDraftTagsFold(){
+  function bind(){
+    const btn = $("pvDraftTagsToggle");
+    if(!btn || btn.__pvDtagsBound) return;
+    btn.__pvDtagsBound = true;
+    btn.addEventListener("click", ()=>{
+      PV.draftTagsOpen = !PV.draftTagsOpen;
+      pvSyncDraftTagsFold();
+    });
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
+})();
 function pvEnsure(){
   if(!PV.inited && !PV.loading){ pvInit(); }
   else { pvLoadTags(true); }
@@ -7911,11 +8344,22 @@ function pvRenderPromptCards(){
                    <div class="pv-meta"><span>提示词</span><span></span></div>
                    <button class="pv-del pv-prompt-del" title="删除">✕</button>`;
     d.onclick = ()=>{
-      // 加入草稿（追加）
-      const cur = (PV.draftPos || "").trim();
-      PV.draftPos = cur ? (cur.replace(/\s*$/, "") + ", " + (p.text || "")) : (p.text || "");
-      $("pvPos").value = PV.draftPos; pvSaveDraft(); pvRenderDraftCount();
-      showToast("已加入草稿：" + (p.title || "未命名"));
+      // 加入当前目标（选中的元素行 / 全局草稿，追加）
+      const _tgt = pvActiveElement();
+      const cur = ((_tgt ? _tgt.prompt : PV.draftPos) || "").trim();
+      const _nu = cur ? (cur.replace(/\s*$/, "") + ", " + (p.text || "")) : (p.text || "");
+      if(_tgt){
+        _tgt.prompt = _nu;
+        const _row = [...document.querySelectorAll("#pvElList .pv-el-item")].find(x => x.dataset.id === _tgt.id);
+        const _ta = _row && _row.querySelector(".pv-el-prompt");
+        if(_ta) _ta.value = _nu;
+        pvSaveDraft();
+        showToast("已加入元素「" + pvElementDisplayName(_tgt) + "」：" + (p.title || "未命名"));
+      } else {
+        PV.draftPos = _nu;
+        $("pvPos").value = PV.draftPos; pvSaveDraft(); pvRenderDraftCount();
+        showToast("已加入草稿：" + (p.title || "未命名"));
+      }
     };
     d.querySelector(".pv-prompt-del").onclick = async (e)=>{
       e.stopPropagation();
@@ -7940,11 +8384,13 @@ function renderPvTags(items, prepend){
   const before = prepend ? grid.firstChild : null;
   items.forEach(t=>{
     const d = document.createElement("div");
-    d.className = "pv-tag" + (PV.draftPos.includes(t.name) ? " sel" : "");
+    const _selText = pvActiveElement() ? (pvActiveElement().prompt || "") : PV.draftPos;
+    d.className = "pv-tag" + (_selText.includes(t.name) ? " sel" : "");
     d.dataset.name = t.name;
     const cnt = t.post_count ? (t.post_count >= 1000 ? (t.post_count/1000).toFixed(0)+"k" : t.post_count) : "—";
     // DeepSeek 推荐卡
     if(t.rec) d.classList.add("pv-rec");
+    if(t.pri) d.classList.add("pv-rec-pri");
     // 有图开关：卡片配缩略图（复用 /api/thumb，有 square=1）
     let pvHtml = "";
     if(PV.hasImg && t.img && t.img.file){
@@ -7954,7 +8400,7 @@ function renderPvTags(items, prepend){
     d.innerHTML = pvHtml + `
       <div class="pv-zh" title="${esc(t.name)}">${esc(pvTagMain(t))}</div>
       <div class="pv-en">${esc(pvTagSub(t))}</div>
-      <div class="pv-meta"><span>${t.rec ? "推荐" : esc(t.series || t.media || t.sub || "")}</span><span>${cnt}</span></div>` +
+      <div class="pv-meta"><span>${t.rec ? (t.pri ? _pvElT("★ 优先区分", "★ Key trait") : "推荐") : esc(t.series || t.media || t.sub || "")}</span><span>${cnt}</span></div>` +
       (t.rec && t.why ? `<div class="pv-why" title="${esc(t.why)}">${esc(t.why)}</div>` : "");
     d.onclick = (e)=>{ if(e.altKey || e.shiftKey) pvPickNeg(t.name); else pvPick(t.name); };
     d.oncontextmenu = (e)=>{ e.preventDefault(); pvToggleFav(t.name); };
@@ -7972,7 +8418,7 @@ function renderPvTags(items, prepend){
 function pvLlmStart(){
   if(PV.llmOn) return;
   if(PV.llmConfigured === false){ showToast("未配置 DeepSeek API key，请先到设置里填写"); return; }
-  if(!PV.draftPos.trim()){ showToast("先在草稿里选些 tag"); return; }
+  if(!PV.draftPos.trim() && !pvActiveElement()){ showToast("先在草稿里选些 tag"); return; }
   PV.llmOn = true;
   const btn = $("pvLlmBtn");
   const auto = (PV.llmMode === "auto");
@@ -7989,6 +8435,7 @@ function pvLlmStart(){
 function pvLlmStop(){
   if(!PV.llmOn) return;
   PV.llmOn = false;
+  PV._llmNeedRefresh = false;
   if(PV.llmTimer){ clearInterval(PV.llmTimer); PV.llmTimer = null; }
   const btn = $("pvLlmBtn");
   if(btn){ btn.classList.remove("on"); btn.textContent = _btnL("推荐：关"); }
@@ -8014,16 +8461,22 @@ function _pvExcludeNames(){
 
 async function pvLlmTick(){
   if(!PV.llmOn || PV.llmBusy) return;
-  if(!PV.draftPos.trim()){ return; }
+  if(!PV.draftPos.trim() && !pvActiveElement()){ return; }
   PV.llmBusy = true;
+  const _scopeKeyAtStart = JSON.stringify(pvScopePayload());
   try{
-    const r = await api("/api/llm/recommend", {method:"POST", body:JSON.stringify({
+    const _payload = {
       selected: PV.draftPos, negative: PV.draftNeg, count: 24,
       cat: PV.cat || "", group: PV.group || "", sub: PV.sub || "",
       series: PV.series || "", media: PV.media || "",
       exclude: _pvExcludeNames(),
       extra_requirement: PV.extraReq || ""
-    })});
+    };
+    const _scope = pvScopePayload();
+    if(_scope) _payload.scope = _scope;
+    const r = await api("/api/llm/recommend", {method:"POST", body:JSON.stringify(_payload)});
+    // 请求期间限定目标/描述变了：丢弃旧结果（由 finally 里的刷新重新拉）
+    if(JSON.stringify(pvScopePayload()) !== _scopeKeyAtStart) return;
     if(!r.ok){
       if(PV.llmOn && /未配置|API key/.test(String(r.error || ""))){
         pvLlmStop();
@@ -8035,6 +8488,7 @@ async function pvLlmTick(){
     }
     if(!PV.llmOn) return;
     const newRecs = r.items || [];
+    const _priN = (r.scoped ? Number(r.priority_count || 3) : 0);
     // 找出将被「选中」的推荐（已加入草稿的 → 移出推荐区）
     // 旧推荐里已在草稿中的：给退场动画
     const grid = $("pvGrid");
@@ -8055,6 +8509,7 @@ async function pvLlmTick(){
       // 3) 等待 180ms 让退场动画播完，再清旧卡 + 插新卡
       await new Promise(res => setTimeout(res, 180));
       if(!PV.llmOn) return;
+      if(JSON.stringify(pvScopePayload()) !== _scopeKeyAtStart) return;
       // 清掉所有旧推荐卡（含退场中的）
       [...grid.querySelectorAll(".pv-tag.pv-rec")].forEach(c => c.remove());
       // 新推荐：从底部浮上来插到最前（逆序 insertBefore 保持顺序）
@@ -8062,11 +8517,17 @@ async function pvLlmTick(){
       const hd = $("pvRecHd");
       if(hd){
         hd.hidden = !newRecs.length;
-        if($("pvRecSub")) $("pvRecSub").textContent = `· ${newRecs.length} 个`;
+        if($("pvRecSub")){
+          const _scNow = pvScopePayload();
+          const _scNm = _scNow ? (String(_scNow.name || "").trim() || _pvElT("未命名元素", "Unnamed element")) : "";
+          $("pvRecSub").textContent = _scNow
+            ? ("· 🎯 " + _pvElT("限定：", "Limited to: ") + _scNm + " · " + newRecs.length + " 个" + (_priN > 0 ? " · " + _pvElT("前 3 条红框优先区分", "top 3 red = key traits") : ""))
+            : ("· " + newRecs.length + " 个");
+        }
       }
-      const recItems = newRecs.map(x => ({
+      const recItems = newRecs.map((x, idx) => ({
         name: x.name, zh: x.zh || "", cat: "", sub: "", post_count: x.post_count || 0,
-        src: "llm", rec: true, why: x.why || ""
+        src: "llm", rec: true, why: x.why || "", pri: idx < _priN
       }));
       for(let k = recItems.length - 1; k >= 0; k--){
         renderPvTags([recItems[k]], true);
@@ -8083,7 +8544,13 @@ async function pvLlmTick(){
     }
     // 一轮完成（定时器继续）
   }catch(e){}
-  finally{ PV.llmBusy = false; }
+  finally{
+    PV.llmBusy = false;
+    if(PV._llmNeedRefresh && PV.llmOn){
+      PV._llmNeedRefresh = false;
+      setTimeout(()=>{ pvLlmTick(); }, 0);
+    }
+  }
 }
 
 /** 加到负向草稿 */
@@ -8328,8 +8795,10 @@ function pvPickNeg(name){
 }
 
 function pvPick(name){
-  // 插入草稿（正向）：若已存在则移除
-  const arr = PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean);
+  // 插入当前输入目标（选中的元素行 / 全局草稿，正向）；若已存在则移除
+  const tgt = pvActiveElement();
+  const curText = tgt ? (tgt.prompt || "") : PV.draftPos;
+  const arr = curText.split(",").map(x=>x.trim()).filter(Boolean);
   const i = arr.indexOf(name);
   if(i >= 0){ arr.splice(i, 1); }
   else{
@@ -8349,9 +8818,18 @@ function pvPick(name){
     arr.push(name);
     if(replaced) showToast(`已替换：${replaced} → ${name}`);
   }
-  PV.draftPos = arr.join(", ");
-  $("pvPos").value = PV.draftPos;
-  pvSaveDraft(); pvRenderDraftCount();
+  const joined = arr.join(", ");
+  if(tgt){
+    tgt.prompt = joined;
+    const row = [...document.querySelectorAll("#pvElList .pv-el-item")].find(x => x.dataset.id === tgt.id);
+    const ta = row && row.querySelector(".pv-el-prompt");
+    if(ta) ta.value = joined;
+    pvSaveDraft();
+  } else {
+    PV.draftPos = joined;
+    $("pvPos").value = PV.draftPos;
+    pvSaveDraft(); pvRenderDraftCount();
+  }
   document.querySelectorAll(`.pv-tag[data-name="${CSS.escape(name)}"]`).forEach(el=>{
     el.classList.toggle("sel", arr.includes(name));
     if(el.classList.contains("pv-rec")) el.classList.toggle("pv-rec-done", arr.includes(name));
@@ -8385,7 +8863,8 @@ window.addEventListener("DOMContentLoaded", ()=>{
     try{
       const r = await api("/api/llm/expand_detailed", {method:"POST", body:JSON.stringify({
         selected: PV.draftPos, negative: PV.draftNeg,
-        extra_requirement: PV.extraReq || ""
+        extra_requirement: PV.extraReq || "",
+        ...pvElementsFields()
       })});
       if(!r.ok){ showToast(r.error || "全类扩写失败"); return; }
       pvRenderDetailed(r.sections || []);
@@ -8436,21 +8915,34 @@ window.addEventListener("DOMContentLoaded", ()=>{
   const pdClose2 = $("pdClose2"); if(pdClose2) pdClose2.onclick = ()=>{ const o=$("pvDetailedOverlay"); if(o) o.hidden=true; };
   const pdApplyAll = $("pdApplyAll"); if(pdApplyAll) pdApplyAll.onclick = ()=>{
     const all = PV.detailedFlat || [];
-    const cur = PV.draftPos.split(",").map(x=>x.trim()).filter(Boolean);
+    const _tgt = pvActiveElement();
+    const _curText = _tgt ? (_tgt.prompt || "") : PV.draftPos;
+    const cur = _curText.split(",").map(x=>x.trim()).filter(Boolean);
     let added = 0;
     for(const n of all){ if(!cur.includes(n)){ cur.push(n); added++; } }
-    PV.draftPos = cur.join(", "); $("pvPos").value = PV.draftPos;
-    pvSaveDraft(); pvRenderDraftCount();
+    const _joined = cur.join(", ");
+    if(_tgt){
+      _tgt.prompt = _joined;
+      const _row = [...document.querySelectorAll("#pvElList .pv-el-item")].find(x => x.dataset.id === _tgt.id);
+      const _ta = _row && _row.querySelector(".pv-el-prompt");
+      if(_ta) _ta.value = _joined;
+      pvSaveDraft();
+      showToast(`已加入元素「${pvElementDisplayName(_tgt)}」 ${added} 个`);
+    } else {
+      PV.draftPos = _joined; $("pvPos").value = PV.draftPos;
+      pvSaveDraft(); pvRenderDraftCount();
+      showToast(`已加入草稿 ${added} 个`);
+    }
     document.querySelectorAll("#pvDetailedList .pd-tag").forEach(t => t.classList.add("sel"));
-    showToast(`已加入草稿 ${added} 个`);
   };
   const expBtn = $("pvExpandBtn"); if(expBtn) expBtn.onclick = async ()=>{
-    if(!PV.draftPos.trim()){ showToast("草稿为空"); return; }
+    if(!PV.draftPos.trim() && !pvElementsForAI().length){ showToast("草稿为空"); return; }
     if(expBtn.disabled) return;
     expBtn.disabled = true; expBtn.textContent = _btnL("扩写中…");
     try{
       const r = await api("/api/llm/expand", {method:"POST", body:JSON.stringify({
-        tags: PV.draftPos, negative: PV.draftNeg, extra: PV.extraReq || ""
+        tags: PV.draftPos, negative: PV.draftNeg, extra: PV.extraReq || "",
+        ...pvElementsFields()
       })});
       if(!r.ok){ showToast(r.error || "扩写失败"); return; }
       const box = $("pvExpandBox");

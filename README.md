@@ -1,7 +1,7 @@
 # Gallery4ComfyUI
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.4.1-3b6ef5">
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.5.0-3b6ef5">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-0.3x+-blueviolet">
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-orange">
@@ -52,7 +52,7 @@
 | 画师库 | 内置 Danbooru 48,531 位画师，五维筛选 + 关键词搜索 |
 | 打包 | 按 LoRA 分组 / 打包选中 / 打包全部结果 |
 | 统计 | 各来源的模型分布（按出图数量降序） |
-| 提示词 | Danbooru 20 万 tag + 中文、分类树、自定义分类/提示词、草稿、AI 推荐/扩写 |
+| 提示词 | Danbooru 20 万 tag + 中文、分类树、自定义分类/提示词、草稿、**多元素**、AI 推荐/扩写、对话改草稿、历史数据 |
 | 画师格式 | Anima `@画师名`（默认）/ Illustrious / NoobAI / NAI `artist:画师名`，全界面统一 |
 | AI | 多供应商 API 配置（OpenAI / Anthropic / Gemini / DeepSeek / 通义 / 智谱 / Kimi / OpenRouter / 中转站），思考强度默认 off |
 | 外观 | 浅色/深色主题、网格密度三档、中英双语（English / 中文） |
@@ -284,13 +284,17 @@
 | 部分 | 说明 |
 |---|---|
 | **分类树** | 左侧：官方大类 / 组 / 子组，文件夹式展开；自定义分类可无限层级、拖动排序、改名、新建 |
-| **标签网格** | 中间：tag 卡片（英文 tag、中文名、热度），点一下加入草稿；「＋ 新建提示词」卡片用于新建自定义提示词 |
-| **草稿** | 右侧：正向 / 负向 / 额外要求；复制、清空；自动保存 |
+| **标签网格** | 中间：tag 卡片（英文 tag、中文名、热度），点一下加入当前输入目标（全局草稿或选中的元素）；「＋ 新建提示词」卡片用于新建自定义提示词 |
+| **草稿** | 右侧（独立滚动）：正向 / 负向 / 额外要求；复制、清空；自动保存；**已选 tag 默认折叠**，点标题展开积木块（★ 收藏 / ✕ 移除） |
+| **元素** | 右侧草稿区：每个元素一整行，含名称、**独立提示词框**、**独立描述**；点圆钮选中后，点 tag / 推荐 / 全类加入都只进这个元素；不选中（默认）进全局；右键可限定推荐 / 删除；可留空、无类型 |
 | **搜索** | 按 tag 名 / 中文搜索；「只看有图」可显示本地有图的 tag 并配缩略图；历史 tag 按使用次数 |
-| **AI 推荐** | 按草稿推荐相关 tag（可选）；自动 3 轮去重；数量不足自动补足并本地兜底 |
-| **AI 扩写** | 草稿 → MOSS-Image 自然语言提示词；「全类扩写」遍历各类按配额挑 tag |
+| **AI 推荐** | 按草稿推荐相关 tag；3 轮去重、必须凑满 24 条；选中元素时进入限定模式：发送完整全局草稿 + 目标/其他元素的提示词与描述，只推荐该元素；**前 3 条为优先区分该元素的红框推荐**，其余正常推荐；不选中元素时与原全局推荐一致 |
+| **AI 扩写** | 草稿 → MOSS-Image 自然语言提示词；有元素时把各元素的名称 / 提示词 / 描述一起发给 AI，要求明确区分不同元素并归到各自元素；「全类扩写」遍历各类按配额挑 tag；无元素时与旧版一致 |
+| **对话改草稿 / 历史数据** | 工具栏「对话改草稿」支持分支、重答、删除消息、思考强度；草稿框底部「历史数据」保留最近 1000 轮扩写记录和匹配图片（严格/宽松匹配、历史灯箱） |
 
 ![提示词工作台](docs/screenshots/02_prompt_workbench_en.jpg)
+
+**布局**：右栏草稿区宽约 340–410px，右侧草稿和左侧分类树在视口内独立滚动，不用跟着页面滑到底；「已选 tag」默认折叠成一行（显示数量），点开才显示积木块。
 
 <br>
 
@@ -575,7 +579,8 @@ A fast local gallery + prompt workbench for **ComfyUI** (and optional SD WebUI) 
 - **Favorites**: multiple folders, drag to folder, marquee multi-select, batch pack
 - **Lightbox**: keyboard nav, copy prompt/image, download, PNG metadata, open location, fullscreen
 - **Artists**: artist cards with cover, weight bar, artist chains; **Artists DB** (Danbooru 48k artists) with 5-dimension filters
-- **Prompt workbench**: Danbooru 200k tag database with Chinese names, category tree (unlimited nested custom categories), custom prompt cards, draft (positive/negative/extra requirement), AI recommendations (3-round dedup + guaranteed fill, local fallback), AI prompt expansion (MOSS)
+- **Prompt workbench**: Danbooru 200k tag database with Chinese names, category tree (unlimited nested custom categories), custom prompt cards, draft (positive/negative/extra requirement); **elements**: one row per character/object with its own name, prompt box and description — select a row and tags/recommendations go into it (unselected = global), right-click to limit recommendations or delete; **AI recommendations**: 3-round dedup, must fill 24; when an element is selected it uses the full global draft plus every element's prompt/description and recommends only for that element, with the **top 3 distinguishing tags framed in red**; **AI expansion (MOSS)**: passes elements so the model distinguishes and correctly attributes each one; draft chat (branches/regenerate/reasoning effort); expansion history (last 1000 rounds)
+- **Prompt workbench layout**: right draft column 340–410px wide with its own sticky scroll; selected tags are collapsed by default (click to expand)
 - **Artist formats**: Anima `@artist name` (default) / Illustrious / NoobAI / NAI `artist:name` — applied everywhere; `@name` and `artist:name` are recognized as the same artist
 - **AI providers**: OpenAI / Anthropic / Gemini / DeepSeek / Qwen / Zhipu GLM / Kimi / OpenRouter / custom relay; reasoning effort default **off** (per-provider "off" parameter converted automatically)
 - **Slideshow**: 4 playback modes (fps / sec-per-frame / adaptive / music beat via WASAPI), 11 transitions
