@@ -1639,6 +1639,600 @@
   }
   .pv-tag.pv-rec.pv-rec-pri.pv-rec-done .pv-meta span:first-child{ color:var(--dim); }
   .pv-tag.pv-rec.pv-rec-pri.pv-rec-done .pv-why{ color:var(--dim); }
+  /* ══════════════════════════════════════════════════════════════════
+     v1.5.1 视觉优化：字体、草稿区、元素卡片、历史数据面板 / 灯箱
+     ══════════════════════════════════════════════════════════════════ */
+  :root{
+    --font-ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    --font-mono:"Cascadia Code","JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  }
+  body, button, input, select, textarea{
+    font-family:var(--font-ui);
+  }
+  body{
+    font-size:14px; line-height:1.5; letter-spacing:.005em;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+
+  /* ── 右栏草稿区：更像一块精致的面板 ── */
+  .pv-draft{
+    padding:12px 12px 14px; gap:9px; border-radius:14px;
+    box-shadow:0 1px 2px rgba(16,24,40,.04), 0 10px 28px rgba(16,24,40,.045);
+  }
+  [data-theme="dark"] .pv-draft{ box-shadow:0 1px 2px rgba(0,0,0,.25), 0 10px 28px rgba(0,0,0,.18); }
+  .pv-dhead{
+    display:flex; align-items:center; gap:7px; padding-bottom:2px;
+    font-size:13px; font-weight:700; letter-spacing:.015em; color:var(--txt);
+  }
+  .pv-dhead::before{
+    content:""; width:3px; height:14px; border-radius:2px; background:var(--accent); flex:0 0 auto;
+  }
+  .pv-dhead span{
+    margin-left:auto; padding:1px 8px; border-radius:999px;
+    font-size:10.5px; font-weight:700; color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 10%, var(--card));
+    border:1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  }
+  .pv-field-wrap{ display:flex; flex-direction:column; gap:4px; }
+  .pv-extra-wrap{ margin-top:0; display:flex; flex-direction:column; gap:4px; }
+  .pv-fld-lbl{
+    display:flex; align-items:center; gap:5px; margin:0 0 0 1px;
+    font-size:11px; font-weight:600; letter-spacing:.03em; color:var(--dim); line-height:1.2;
+  }
+  .pv-fld-lbl::before{
+    content:""; width:4px; height:4px; border-radius:50%;
+    background:color-mix(in srgb, var(--accent) 55%, var(--dim)); flex:0 0 auto;
+  }
+  .pv-draft .pv-ta{
+    padding:9px 10px; border-radius:10px;
+    background:color-mix(in srgb, var(--bg) 72%, var(--card));
+    border-color:var(--line); color:var(--txt);
+    font-size:12.5px; line-height:1.62;
+    transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .pv-draft .pv-field-wrap .pv-ta{ min-height:76px; }
+  .pv-draft .pv-ta.pv-extra{ min-height:48px; font-size:12px; border-style:dashed; }
+  .pv-draft .pv-ta:focus{
+    border-color:var(--accent); background:var(--card); outline:none;
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent);
+  }
+  .pv-draft .pv-ta::placeholder{ color:var(--dim); opacity:.72; }
+  .pv-dacts{ gap:6px; }
+  .pv-dacts .iconbtn{
+    height:32px; font-size:12px; font-weight:600; border-radius:8px;
+    color:var(--txt); background:color-mix(in srgb, var(--bg) 45%, var(--card));
+    border-color:var(--line);
+  }
+  .pv-dacts .iconbtn:hover{
+    color:var(--accent); border-color:var(--accent); background:var(--accent-weak);
+  }
+
+  /* ── 已选 tag 折叠区 ── */
+  .pv-dtags-head{
+    padding:6px 9px; border-radius:9px; font-size:11.5px;
+    background:color-mix(in srgb, var(--accent) 5%, var(--card));
+  }
+  .pv-dtags-title{ font-size:11.5px; font-weight:700; letter-spacing:.01em; }
+  .pv-dtags-count{ font-size:10px; padding:1px 6px; }
+  .pv-dtags-hint{ font-size:10.5px; }
+  .pv-dtl{ margin-top:1px; padding:5px 5px 4px; border-radius:9px; }
+  .pv-dtl span.pv-chip{
+    padding:4px 6px 4px 9px; border-radius:8px; font-size:11.5px;
+    box-shadow:none;
+  }
+
+  /* ── 元素区：卡片式、层次清楚、字体更大更柔和 ── */
+  .pv-elements{
+    margin-top:2px; padding:10px; gap:8px; border-radius:13px;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--bg)), var(--bg));
+  }
+  [data-theme="dark"] .pv-elements{
+    background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--bg)), var(--bg));
+  }
+  .pv-el-title{
+    display:flex; align-items:baseline; gap:6px; padding:0 1px 1px;
+    font-size:12px; font-weight:700; letter-spacing:.02em; color:var(--txt);
+  }
+  .pv-el-title[hidden]{ display:none; }
+  .pv-el-title::before{
+    content:""; width:3px; height:12px; border-radius:2px; background:var(--accent);
+    align-self:center; flex:0 0 auto;
+  }
+  .pv-el-title small{
+    margin-left:auto; font-size:10.5px; font-weight:400; color:var(--dim); letter-spacing:0;
+  }
+  .pv-el-current{
+    padding:6px 8px 6px 9px; border-radius:9px; font-size:11.5px; color:var(--dim);
+    background:color-mix(in srgb, var(--accent) 7%, var(--card));
+    border:1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  }
+  .pv-el-current b{ font-size:12px; font-weight:700; margin-left:3px; }
+  .pv-el-current button{
+    padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:700;
+    color:var(--accent); background:var(--card);
+    border:1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  }
+  .pv-el-current button:hover{ background:var(--accent); color:#fff; text-decoration:none; }
+  .pv-el-list{ gap:8px; }
+  .pv-el-item{
+    position:relative; padding:9px 10px 10px; gap:7px;
+    border-radius:12px; border:1px solid var(--line); background:var(--card);
+    box-shadow:0 1px 2px rgba(16,24,40,.035);
+    transition:border-color .16s ease, box-shadow .16s ease, background .16s ease;
+  }
+  [data-theme="dark"] .pv-el-item{ box-shadow:0 1px 2px rgba(0,0,0,.18); }
+  .pv-el-item:hover{ border-color:color-mix(in srgb, var(--accent) 38%, var(--line)); }
+  .pv-el-item.on{
+    border-color:color-mix(in srgb, var(--accent) 62%, var(--line));
+    background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--card)), color-mix(in srgb, var(--accent) 3%, var(--card)));
+    box-shadow:inset 3px 0 0 var(--accent), 0 3px 12px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .pv-el-head{ gap:7px; }
+  .pv-el-pick{
+    width:24px; height:24px; padding:0; position:relative; font-size:0; color:transparent;
+    border:1.5px solid color-mix(in srgb, var(--dim) 42%, var(--line)); border-radius:50%;
+    background:var(--card); display:inline-flex; align-items:center; justify-content:center;
+    transition:border-color .16s ease, box-shadow .16s ease, background .16s ease;
+  }
+  .pv-el-pick::after{
+    content:""; width:11px; height:11px; border-radius:50%; background:var(--accent);
+    transform:scale(0); opacity:0;
+    transition:transform .16s cubic-bezier(.34,1.4,.64,1), opacity .16s ease;
+  }
+  .pv-el-pick:hover{ border-color:var(--accent); }
+  .pv-el-item.on .pv-el-pick{
+    border-color:var(--accent); background:var(--card);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+  .pv-el-item.on .pv-el-pick::after{ transform:scale(1); opacity:1; }
+  .pv-el-name{
+    height:28px; padding:3px 7px; border-radius:8px; border:1px solid transparent;
+    background:transparent; color:var(--txt); font-size:13px; font-weight:600; outline:none;
+    transition:background .14s ease, border-color .14s ease, box-shadow .14s ease;
+  }
+  .pv-el-name:hover{ background:color-mix(in srgb, var(--bg) 60%, transparent); border-color:var(--line); }
+  .pv-el-name:focus{
+    background:var(--card); border-color:var(--accent);
+    box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 13%, transparent);
+  }
+  .pv-el-item.on .pv-el-name{ font-weight:700; color:var(--txt); }
+  .pv-el-tag{
+    flex:0 0 auto; padding:2px 8px; border-radius:999px; line-height:1.45;
+    font-size:10px; font-weight:600; color:var(--dim); background:var(--bg);
+    border:1px solid var(--line); letter-spacing:.02em;
+  }
+  .pv-el-item.on .pv-el-tag{
+    color:var(--accent); background:color-mix(in srgb, var(--accent) 11%, var(--card));
+    border-color:color-mix(in srgb, var(--accent) 26%, var(--line));
+  }
+  .pv-el-field{ display:flex; flex-direction:column; gap:3px; min-width:0; cursor:text; }
+  .pv-el-flabel{
+    display:flex; align-items:center; gap:5px; padding-left:1px;
+    font-size:10.5px; font-weight:600; color:var(--dim); letter-spacing:.04em; line-height:1.3;
+  }
+  .pv-el-flabel::before{
+    content:""; width:4px; height:4px; border-radius:50%;
+    background:color-mix(in srgb, var(--accent) 65%, var(--dim)); flex:0 0 auto;
+  }
+  .pv-el-item textarea{
+    padding:7px 9px; border-radius:9px; border:1px solid var(--line);
+    background:color-mix(in srgb, var(--bg) 68%, var(--card)); color:var(--txt);
+    font-size:12px; line-height:1.58; outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .pv-el-item textarea:focus{
+    border-color:var(--accent); background:var(--card);
+    box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .pv-el-item textarea.pv-el-prompt{
+    min-height:56px; font-family:var(--font-mono); font-size:11.5px; line-height:1.6;
+  }
+  .pv-el-item textarea.pv-el-desc{
+    min-height:42px; font-family:var(--font-ui); font-size:12px; line-height:1.58;
+  }
+  .pv-el-item textarea::placeholder{ color:var(--dim); opacity:.72; }
+  .pv-el-add{
+    height:34px; border-radius:9px; font-size:12px; font-weight:700; letter-spacing:.02em;
+    color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 5%, var(--card));
+    border:1px dashed color-mix(in srgb, var(--accent) 42%, var(--line));
+  }
+  .pv-el-add:hover{
+    background:var(--accent-weak); border-color:var(--accent); color:var(--accent);
+  }
+  .pv-el-menu{
+    min-width:200px; padding:6px; border-radius:12px;
+    box-shadow:0 14px 36px rgba(0,0,0,.28), 0 2px 6px rgba(0,0,0,.12);
+  }
+  .pv-el-menu button{ padding:7px 10px; border-radius:8px; font-size:12.5px; }
+  .pv-dfoot{ margin-top:1px; }
+  .pv-dfoot .pv-history{
+    height:34px; border-radius:9px; font-size:12.5px; font-weight:600; color:var(--txt);
+    background:color-mix(in srgb, var(--accent) 5%, var(--card));
+    border-color:color-mix(in srgb, var(--accent) 18%, var(--line));
+  }
+  .pv-dfoot .pv-history:hover{
+    color:var(--accent); background:var(--accent-weak); border-color:var(--accent);
+  }
+
+  /* ── 历史数据面板：卡片网格 + 精致字体排版 ── */
+  #pvHistoryOverlay .pd-sheet, #hDetailOverlay .pd-sheet{
+    border-radius:16px; overflow:hidden;
+    border-color:color-mix(in srgb, var(--line) 82%, var(--txt) 6%);
+    box-shadow:0 30px 80px rgba(0,0,0,.50), 0 4px 14px rgba(0,0,0,.18);
+  }
+  #pvHistoryOverlay .pd-head, #hDetailOverlay .pd-head{
+    padding:14px 18px; gap:10px;
+    background:color-mix(in srgb, var(--card) 48%, var(--bg));
+    border-bottom:1px solid var(--line);
+  }
+  #pvHistoryOverlay .pd-head b, #hDetailOverlay .pd-head b{
+    font-size:15px; font-weight:700; letter-spacing:.015em;
+  }
+  #pvHistoryOverlay .pd-sub, #hDetailOverlay .pd-sub{ font-size:11.5px; color:var(--dim); }
+  #pvHistoryOverlay .pd-x, #hDetailOverlay .pd-x{
+    width:30px; height:30px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+    font-size:13px; color:var(--dim); background:color-mix(in srgb, var(--card) 65%, transparent);
+    border:1px solid var(--line); transition:color .14s ease, border-color .14s ease, background .14s ease;
+  }
+  #pvHistoryOverlay .pd-x:hover, #hDetailOverlay .pd-x:hover{
+    color:var(--txt); border-color:var(--accent); background:var(--card); transform:none;
+  }
+  .h-loose{
+    margin-left:2px; padding:4px 9px; border-radius:999px;
+    border:1px solid var(--line); background:var(--card);
+    font-size:11px; gap:5px; user-select:none;
+  }
+  .h-loose input{ width:13px; height:13px; accent-color:var(--accent); }
+  #hBody{
+    display:grid !important; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr));
+    gap:12px; align-content:start; align-items:start;
+    padding:14px 16px 18px;
+    background:color-mix(in srgb, var(--bg) 90%, var(--card));
+  }
+  #hBody .h-empty{ grid-column:1 / -1; }
+  .h-empty{ padding:54px 16px; font-size:13px; color:var(--dim); }
+  .h-item{
+    display:flex; flex-direction:column; gap:8px;
+    padding:12px 13px 11px; border-radius:12px;
+    border:1px solid var(--line); background:var(--card);
+    box-shadow:0 1px 2px rgba(16,24,40,.04);
+    transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+  }
+  [data-theme="dark"] .h-item{ box-shadow:0 1px 2px rgba(0,0,0,.22); }
+  .h-item:hover{
+    border-color:color-mix(in srgb, var(--accent) 58%, var(--line));
+    transform:translateY(-2px);
+    box-shadow:0 10px 24px rgba(16,24,40,.10);
+  }
+  [data-theme="dark"] .h-item:hover{ box-shadow:0 10px 26px rgba(0,0,0,.34); }
+  .h-head{ display:flex; align-items:center; gap:7px; font-size:11px; color:var(--dim); margin:0; }
+  .h-kind{
+    display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px;
+    font-size:10.5px; font-weight:700; letter-spacing:.02em; line-height:1.5;
+    color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--card));
+    border:1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  }
+  .h-kind.detailed{
+    color:#8a6d1f; background:rgba(201,162,39,.12); border-color:rgba(201,162,39,.30);
+  }
+  [data-theme="dark"] .h-kind.detailed{ color:#e0bd57; background:rgba(201,162,39,.14); }
+  .h-ts{ font-size:10.5px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .h-imgcount{ margin-left:auto; font-size:10.5px; color:var(--dim); white-space:nowrap; }
+  .h-row{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .h-lbl{
+    font-size:9.5px; font-weight:700; letter-spacing:.05em; color:var(--dim); opacity:.85;
+  }
+  .h-draft{
+    font-size:12.5px; line-height:1.55; color:var(--txt); word-break:break-word;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .h-prompt{
+    font-size:11.5px; line-height:1.55; color:var(--dim); word-break:break-word;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .h-extra{
+    display:flex; align-items:baseline; gap:6px; padding:5px 8px;
+    border:1px solid var(--line); border-radius:7px; background:var(--bg);
+    font-size:11px; line-height:1.45; color:var(--dim); min-width:0;
+  }
+  .h-extra b{ flex:0 0 auto; font-size:10px; font-weight:700; color:var(--dim); }
+  .h-extra span{
+    min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .h-els{
+    display:flex; flex-direction:column; gap:5px; padding:7px 8px 7px;
+    border-radius:10px; border:1px solid color-mix(in srgb, var(--accent) 16%, var(--line));
+    background:color-mix(in srgb, var(--accent) 4%, var(--bg));
+  }
+  .h-els-hd{ display:flex; align-items:center; gap:5px; font-size:9.5px; font-weight:700; letter-spacing:.05em; color:var(--dim); }
+  .h-els-count{
+    font-size:9.5px; font-weight:700; line-height:1.5; padding:0 5px; border-radius:999px;
+    color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--card));
+  }
+  .h-el{ display:flex; align-items:flex-start; gap:7px; min-width:0; }
+  .h-el-name{
+    flex:0 0 auto; max-width:40%; font-size:11.5px; font-weight:700; color:var(--txt);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.45;
+  }
+  .h-el-info{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .h-el-p,.h-el-d{
+    font-size:10.5px; line-height:1.42; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .h-el-p{ font-family:var(--font-mono); font-size:10px; }
+  .h-el-more{ font-size:10px; font-weight:600; color:var(--accent); padding-left:1px; }
+  .h-imgs{ display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .h-img{
+    width:54px; height:54px; border-radius:8px; overflow:hidden; flex:0 0 auto;
+    border:1px solid var(--line); background:var(--bg);
+    transition:border-color .14s ease, transform .14s ease;
+  }
+  .h-img:hover{ border-color:var(--accent); transform:translateY(-1px); }
+  .h-more-imgs{ font-size:10.5px; color:var(--dim); font-weight:600; padding-left:2px; }
+  .h-noimgs{ font-size:10.5px; color:var(--dim); opacity:.8; }
+  .h-none{ font-size:10.5px; color:var(--dim); }
+
+  /* ── 历史灯箱：右栏详情 + 元素卡片 ── */
+  .hd-sheet{ width:min(1180px, 94vw); height:min(86vh, 880px); }
+  .hd-body{
+    grid-template-columns:minmax(0, 1.15fr) minmax(330px, .85fr);
+    gap:14px; padding:14px 16px;
+  }
+  @media (max-width:900px){ .hd-body{ grid-template-columns:1fr; } }
+  .hd-left{ border-radius:12px; border:1px solid var(--line); background:#0f1115; }
+  .hd-left img{ max-width:100%; max-height:100%; object-fit:contain; }
+  .hd-noimg{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    color:#98a2b3; font-size:12px; letter-spacing:.02em;
+  }
+  .hd-noimg::before{ content:"▤"; font-size:28px; opacity:.45; line-height:1; }
+  .hd-noimg[hidden]{ display:none; }
+  .hd-arr{
+    width:34px; height:48px; border-radius:10px; background:rgba(0,0,0,.45);
+    font-size:22px; line-height:1; display:inline-flex; align-items:center; justify-content:center;
+    transition:opacity .14s ease, background .14s ease, transform .14s ease;
+  }
+  .hd-arr:hover{ background:rgba(0,0,0,.68); }
+  .hd-arr:active{ transform:scale(.94); }
+  .hd-right{ gap:9px; padding-right:4px; }
+  .hd-right::-webkit-scrollbar{ width:6px; }
+  .hd-right::-webkit-scrollbar-thumb{ background:var(--line); border-radius:6px; }
+  .hd-row{ gap:4px; }
+  .hd-row > label{
+    font-size:11px; font-weight:600; letter-spacing:.03em; color:var(--dim); line-height:1.2;
+  }
+  .hd-row textarea{
+    padding:8px 10px; border-radius:9px; border-color:var(--line);
+    background:var(--card); color:var(--txt);
+    font-size:12px; line-height:1.62; min-height:50px;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .hd-row textarea:focus{
+    border-color:var(--accent); outline:none;
+    box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  #hdPrompt{ min-height:94px; }
+  .hd-elements-row[hidden]{ display:none; }
+  .hd-elements{ display:flex; flex-direction:column; gap:6px; }
+  .hd-el-card{
+    display:flex; flex-direction:column; gap:5px; padding:8px 10px 9px;
+    border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:9px;
+    background:var(--card);
+  }
+  .hd-el-name{
+    display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--txt);
+    line-height:1.35;
+  }
+  .hd-el-idx{
+    flex:0 0 auto; width:18px; height:18px; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:var(--accent-weak); color:var(--accent); font-size:10px; font-weight:700;
+  }
+  .hd-el-field{ display:flex; flex-direction:column; gap:1px; padding-left:24px; }
+  .hd-el-k{ font-size:9.5px; font-weight:700; letter-spacing:.05em; color:var(--dim); opacity:.85; }
+  .hd-el-v{
+    font-size:11.5px; line-height:1.55; color:var(--txt);
+    word-break:break-word; white-space:pre-wrap;
+    user-select:text; -webkit-user-select:text;
+  }
+  .hd-el-v.mono{ font-family:var(--font-mono); font-size:11px; }
+  .hd-el-v.empty{ color:var(--dim); opacity:.6; font-style:italic; }
+  .hd-btns{ gap:7px; margin-top:2px; position:sticky; bottom:0; padding:6px 0 3px; background:linear-gradient(180deg, transparent, var(--bg) 30%); }
+  .hd-btns .iconbtn{
+    height:32px; font-size:12px; font-weight:600; border-radius:8px; padding:0 12px;
+  }
+  .hd-thumbs{ gap:6px; margin-top:2px; }
+  .hd-thumb{ width:54px; height:54px; border-radius:8px; border-width:1.5px; }
+  .hd-thumb.on{ border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent); }
+  @media (max-width:900px){
+    #hBody{ grid-template-columns:1fr; padding:12px; }
+    .hd-sheet{ width:96vw; height:92vh; }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     v1.5.2 元素收藏：元素行星标 / 顶层「元素收藏」分类 / 收藏卡片
+     ══════════════════════════════════════════════════════════════════ */
+  .pv-el-name{ flex:1 1 auto; min-width:0; }
+  .pv-el-favbtn{
+    flex:0 0 auto; width:26px; height:26px; padding:0; border-radius:8px;
+    display:inline-flex; align-items:center; justify-content:center;
+    border:1px solid transparent; background:transparent; color:var(--dim);
+    font-size:15px; line-height:1; cursor:pointer;
+    transition:color .14s ease, background .14s ease, border-color .14s ease, transform .14s ease;
+  }
+  .pv-el-favbtn:hover{
+    color:#d99a00; background:color-mix(in srgb,#f5b301 12%, var(--card));
+    border-color:color-mix(in srgb,#f5b301 32%, var(--line)); transform:scale(1.06);
+  }
+  .pv-el-favbtn.on{ color:#e0a400; }
+  [data-theme="dark"] .pv-el-favbtn.on{ color:#f5b301; }
+
+  /* 左侧分类树：元素收藏（与通用/画师同级） */
+  .pv-unode.pv-elfav-root{ margin-top:2px; margin-bottom:3px; }
+  .pv-unode.pv-elfav-root > summary.pv-usum{
+    background:linear-gradient(90deg, color-mix(in srgb,#f5b301 14%, var(--card)) 0%, color-mix(in srgb,#f5b301 4%, var(--card)) 60%, transparent 100%);
+    border-left:2px solid #d99a00;
+    color:var(--txt); font-weight:700;
+  }
+  [data-theme="dark"] .pv-unode.pv-elfav-root > summary.pv-usum{ border-left-color:#f5b301; }
+  .pv-unode.pv-elfav-root > summary.pv-usum:hover{
+    background:linear-gradient(90deg, color-mix(in srgb,#f5b301 20%, var(--card)) 0%, color-mix(in srgb,#f5b301 7%, var(--card)) 65%, transparent 100%);
+  }
+  .pv-unode.pv-elfav-root > summary.pv-usum .pv-unm::before{
+    content:"★"; color:#c88b00; margin-right:4px; font-size:11px;
+  }
+  [data-theme="dark"] .pv-unode.pv-elfav-root > summary.pv-usum .pv-unm::before{ color:#f5b301; }
+  .pv-unode.pv-elfav-root > summary.pv-usum .pv-cnt{ color:#a87700; font-weight:700; }
+  [data-theme="dark"] .pv-unode.pv-elfav-root > summary.pv-usum .pv-cnt{ color:#f0c14b; }
+  .pv-unode.pv-elfav-node > summary.pv-usum .pv-unm{ font-weight:600; }
+  .pv-unode.pv-elfav-node > summary.pv-usum.on .pv-unm{ color:var(--accent); }
+
+  /* 主网格：元素收藏卡片 */
+  .pv-efav-empty{
+    grid-column:1 / -1; padding:46px 18px; text-align:center;
+    font-size:13px; color:var(--dim); line-height:1.6;
+    border:1px dashed var(--line); border-radius:14px;
+    background:color-mix(in srgb, var(--card) 60%, transparent);
+  }
+  .pv-efav-card{
+    display:flex; flex-direction:column; gap:8px; min-width:0;
+    padding:12px 12px 10px; border-radius:12px;
+    border:1px solid var(--line); background:var(--card);
+    box-shadow:0 1px 2px rgba(16,24,40,.04);
+    cursor:pointer; transition:border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  }
+  [data-theme="dark"] .pv-efav-card{ box-shadow:0 1px 2px rgba(0,0,0,.22); }
+  .pv-efav-card:hover{
+    border-color:color-mix(in srgb,#f5b301 46%, var(--line));
+    transform:translateY(-2px);
+    box-shadow:0 10px 24px rgba(16,24,40,.10), 0 0 0 2px color-mix(in srgb,#f5b301 10%, transparent);
+  }
+  [data-theme="dark"] .pv-efav-card:hover{ box-shadow:0 10px 26px rgba(0,0,0,.34); }
+  .pv-efav-head{ display:flex; align-items:center; gap:6px; min-width:0; }
+  .pv-efav-name{
+    flex:1 1 auto; min-width:0; font-size:14px; font-weight:700; color:var(--txt);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.01em;
+  }
+  .pv-efav-del{
+    flex:0 0 auto; width:24px; height:24px; padding:0; border-radius:7px;
+    border:1px solid transparent; background:transparent; color:var(--dim);
+    font-size:11px; line-height:1; cursor:pointer; opacity:.55;
+    transition:color .14s ease, background .14s ease, border-color .14s ease, opacity .14s ease;
+  }
+  .pv-efav-del:hover{
+    opacity:1; color:#e5484d; background:color-mix(in srgb,#e5484d 10%, var(--card));
+    border-color:color-mix(in srgb,#e5484d 28%, var(--line));
+  }
+  .pv-efav-sec{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .pv-efav-lbl{
+    font-size:9.5px; font-weight:700; letter-spacing:.05em; color:var(--dim); line-height:1.2;
+  }
+  .pv-efav-p{
+    padding:6px 8px; border-radius:8px; border:1px solid var(--line);
+    background:color-mix(in srgb, var(--bg) 70%, var(--card));
+    color:var(--txt); font-family:var(--font-mono, ui-monospace, monospace);
+    font-size:11px; line-height:1.55; word-break:break-word;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .pv-efav-d{
+    color:var(--dim); font-size:12px; line-height:1.55; word-break:break-word;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .pv-efav-foot{ display:flex; align-items:center; gap:6px; margin-top:auto; padding-top:2px; min-width:0; }
+  .pv-efav-cat{
+    flex:1 1 auto; min-width:0; font-size:10.5px; color:var(--dim);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .pv-efav-add{
+    flex:0 0 auto; padding:3px 10px; border-radius:999px;
+    border:1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    background:var(--accent-weak); color:var(--accent);
+    font-size:11px; font-weight:700; letter-spacing:.01em;
+    transition:background .14s ease, color .14s ease, border-color .14s ease;
+  }
+  .pv-efav-card:hover .pv-efav-add{ background:var(--accent); color:#fff; border-color:var(--accent); }
+
+
+  /* v1.5.2b 元素收藏网格：卡片更宽、内容更舒展 */
+  #pvGrid.pv-efav-grid{ grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); align-items:stretch; gap:10px; }
+  #pvGrid.pv-efav-grid .pv-efav-card{ min-height:172px; }
+
+  /* ══════════════════════════════════════════════════════════════════
+     v1.5.3 界面清理：非图库视图去掉图库搜索/筛选/索引条 + 提示词工具栏重排
+     ══════════════════════════════════════════════════════════════════ */
+  body.view-clean .topbar .tb-sub,
+  body.view-clean .topbar .tb-search,
+  body.view-clean .topbar #btnStats,
+  body.view-clean .topbar .adv,
+  body.view-clean .topbar .stats,
+  body.view-clean .indexbar{ display:none !important; }
+  body.view-clean .topbar{ padding:8px 16px; }
+  body.view-clean .tb-inner{ gap:0; }
+  body.view-clean .tb-main{ min-height:34px; gap:10px; }
+  [hidden]{ display:none !important; }
+
+  /* 提示词工作台工具栏：两行分组，不再散成一堆 */
+  .pv-toolbar{
+    display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:8px;
+    margin-bottom:10px; padding:10px 11px;
+    border:1px solid var(--line); border-radius:13px; background:var(--card);
+    box-shadow:0 1px 2px rgba(16,24,40,.04);
+  }
+  [data-theme="dark"] .pv-toolbar{ box-shadow:0 1px 2px rgba(0,0,0,.22); }
+  .pv-tb-row{ display:flex; align-items:center; gap:7px; flex-wrap:nowrap; min-width:0; }
+  .pv-tb-search{ display:flex; align-items:center; flex:1 1 260px; min-width:190px; min-height:0; }
+  .pv-toolbar .pv-tb-search input[type="text"]{
+    flex:1 1 auto; min-width:0; height:34px; padding:0 11px;
+    border-radius:9px 0 0 9px; border-right:none; box-sizing:border-box;
+  }
+  .pv-toolbar .pv-tb-search .iconbtn{
+    flex:0 0 auto; height:34px; padding:0 13px; border-radius:0 9px 9px 0;
+    background:color-mix(in srgb,var(--accent) 7%,var(--card)); color:var(--txt);
+    font-size:12px; font-weight:600;
+  }
+  .pv-toolbar .pv-tb-search .iconbtn:hover{
+    background:var(--accent-weak); border-color:var(--accent); color:var(--accent);
+  }
+  .pv-toolbar .pv-tb-sel{
+    flex:0 0 auto; width:auto; height:34px; min-width:96px;
+    padding:0 26px 0 9px; font-size:12px; border-radius:9px;
+  }
+  .pv-toolbar .pv-chk{
+    flex:0 0 auto; height:34px; padding:0 10px; gap:5px;
+    border:1px solid var(--line); border-radius:9px;
+    background:color-mix(in srgb,var(--bg) 45%,var(--card));
+    color:var(--dim); font-size:12px; transition:border-color .14s ease, color .14s ease;
+  }
+  .pv-toolbar .pv-chk:hover{ border-color:var(--accent); color:var(--txt); }
+  .pv-toolbar .pv-chk input{ flex:0 0 auto; width:14px; height:14px; margin:0; accent-color:var(--accent); }
+  .pv-tb-row-actions{ gap:6px; padding-top:8px; border-top:1px solid color-mix(in srgb,var(--line) 72%, transparent); }
+  .pv-toolbar .pv-tb-bt{ height:32px; padding:0 12px; border-radius:8px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .pv-toolbar .pv-expand{
+    background:color-mix(in srgb,var(--accent) 10%,var(--card));
+    border-color:color-mix(in srgb,var(--accent) 30%,var(--line));
+    color:var(--accent);
+  }
+  .pv-toolbar .pv-expand:hover{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .pv-toolbar .pv-expand-d, .pv-toolbar .pv-chat{ background:color-mix(in srgb,var(--bg) 40%,var(--card)); }
+  .pv-tb-row-actions .pv-chk{ height:30px; padding:0 9px; border-style:dashed; background:transparent; font-size:11.5px; }
+  .pv-toolbar .pv-hint{
+    margin-left:auto; padding:3px 9px; border-radius:999px; white-space:nowrap;
+    font-size:11px; color:var(--dim);
+    background:color-mix(in srgb,var(--bg) 60%,var(--card));
+    border:1px solid var(--line);
+  }
+  .pv-expand-box[hidden]{ display:none !important; }
+  .pv-expand-box{ padding:9px 10px; border-radius:11px; }
+  .pv-expand-hd{ font-weight:600; letter-spacing:.01em; }
+  @media (max-width:700px){
+    .pv-toolbar .pv-tb-row{ flex-wrap:wrap; row-gap:6px; }
+    .pv-toolbar .pv-hint{ margin-left:0; }
+    .pv-toolbar .pv-chk{ height:32px; }
+  }
+
+  /* 发现新版本时版本号高亮（提示词页等所有视图都看得到） */
+  .ver-tag.has-update{ background:var(--accent) !important; color:#fff !important; border-color:var(--accent) !important; box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%, transparent); }
 </style>
 </head>
 <body data-theme="light">
@@ -1903,21 +2497,27 @@
       <!-- 中：标签区 -->
       <section class="pv-main">
         <div class="pv-toolbar">
-          <input id="pvSearch" type="text" placeholder="搜索 tag 名 / 中文…">
-          <button class="iconbtn" id="pvSearchBtn">搜索</button>
-          <select id="pvSort">
-            <option value="count">热度 ↓</option>
-            <option value="name">名字 A-Z</option>
-            <option value="zh">中文</option>
-          </select>
-          <label class="pv-chk" title="只显示本地图库里有图的 tag（并配缩略图）">
-            <input type="checkbox" id="pvHasImg"> <span>只看有图</span>
-          </label>
-          <button class="iconbtn pv-llm" id="pvLlmBtn" title="打开后每 5 秒自动推荐">推荐：关</button>
-          <button class="iconbtn pv-expand" id="pvExpandBtn" title="用 DeepSeek 把草稿里的 tag 扩写成 MOSS 提示词">扩写</button>
-          <button class="iconbtn pv-expand-d" id="pvExpandDBtn" title="全类扩写：遍历各大类，按配额挑不冲突的 tag，再走 MOSS 散文">全类扩写</button>
-          <button class="iconbtn pv-chat" id="pvChatBtn" title="对话改草稿（分支/重答/删除）">对话改草稿</button>
-          <span class="pv-hint" id="pvHint"></span>
+          <div class="pv-tb-row pv-tb-row-search">
+            <div class="pv-tb-search">
+              <input id="pvSearch" type="text" placeholder="搜索 tag 名 / 中文…" autocomplete="off">
+              <button class="iconbtn" id="pvSearchBtn">搜索</button>
+            </div>
+            <select id="pvSort" class="pv-tb-sel" title="排序">
+              <option value="count">热度 ↓</option>
+              <option value="name">名字 A-Z</option>
+              <option value="zh">中文</option>
+            </select>
+            <label class="pv-chk" title="只显示本地图库里有图的 tag（并配缩略图）">
+              <input type="checkbox" id="pvHasImg"> <span>只看有图</span>
+            </label>
+          </div>
+          <div class="pv-tb-row pv-tb-row-actions">
+            <button class="iconbtn pv-llm pv-tb-bt" id="pvLlmBtn" title="打开后每 5 秒自动推荐">推荐：关</button>
+            <button class="iconbtn pv-expand pv-tb-bt" id="pvExpandBtn" title="用 DeepSeek 把草稿里的 tag 扩写成 MOSS 提示词">扩写</button>
+            <button class="iconbtn pv-expand-d pv-tb-bt" id="pvExpandDBtn" title="全类扩写：遍历各大类，按配额挑不冲突的 tag，再走 MOSS 散文">全类扩写</button>
+            <button class="iconbtn pv-chat pv-tb-bt" id="pvChatBtn" title="对话改草稿（分支/重答/删除）">对话改草稿</button>
+            <span class="pv-hint" id="pvHint"></span>
+          </div>
         </div>
         <div class="pv-crumbs" id="pvCrumbs"></div>
         <div class="pv-rec-hd" id="pvRecHd" hidden>
@@ -1939,9 +2539,16 @@
             <button class="iconbtn" id="pvExpandCopy">复制</button>
           </div>
         </div>
-        <textarea id="pvPos" class="pv-ta" spellcheck="false" placeholder="正向提示词…"></textarea>
-        <textarea id="pvNeg" class="pv-ta" spellcheck="false" placeholder="负向提示词…"></textarea>
+        <div class="pv-field-wrap">
+          <label class="pv-fld-lbl" for="pvPos" data-i18n="pvPosLbl">正向提示词</label>
+          <textarea id="pvPos" class="pv-ta" spellcheck="false" placeholder="正向提示词…"></textarea>
+        </div>
+        <div class="pv-field-wrap">
+          <label class="pv-fld-lbl" for="pvNeg" data-i18n="pvNegLbl">负向提示词</label>
+          <textarea id="pvNeg" class="pv-ta" spellcheck="false" placeholder="负向提示词…"></textarea>
+        </div>
         <div class="pv-extra-wrap">
+          <label class="pv-fld-lbl" for="pvExtra" data-i18n="pvExtraLbl">额外要求（可选）</label>
           <textarea id="pvExtra" class="pv-ta pv-extra" spellcheck="false" placeholder="额外要求（可选）…"></textarea>
         </div>
         <div class="pv-dacts">
@@ -1959,6 +2566,10 @@
           <div class="pv-dtl" id="pvDraftList" hidden></div>
         </div>
         <div class="pv-elements" id="pvElements">
+          <div class="pv-el-title" id="pvElTitle" hidden>
+            <span data-i18n="pvElTitle">元素</span>
+            <small data-i18n="pvElTitleHint">选中一行后，加词只进它</small>
+          </div>
           <div class="pv-el-current" id="pvElCurrent" hidden>
             <span>当前输入：<b id="pvElCurrentName"></b></span>
             <button type="button" id="pvElBackGlobal" hidden title="取消选中，回到全局提示词">切回全局</button>
@@ -2387,7 +2998,7 @@ const I18N = {
     apiCfgKey: "API Key",
     apiCfgReasoning: "思考强度",
     apiCfgHint: "不同供应商的「关闭思考」参数不一样（OpenAI: reasoning_effort=none；DeepSeek/智谱: thinking.type=disabled；通义: enable_thinking=false；Gemini: thinkingBudget=0；Anthropic: thinking.type=disabled），程序会自动换算。中转站一般按 OpenAI 兼容处理。",
-    dcTitle: "对话改草稿", hTitle: "历史数据", hLoose: "宽松匹配", hdTitle: "历史记录", hdDraft: "草稿（正向）", hdDraftNeg: "草稿（负向）", hdExtra: "额外要求", hdPrompt: "扩写结果（正向）", hdPromptNeg: "扩写结果（负向）", dcClear: "清空", dcInputPh: "说一句话改草稿，比如：把头发改成红色 / 加点雨天氛围…", dcEmptyTxt: "说一句话，让 AI 帮你改草稿", dcReasoning: "思考强度",
+    dcTitle: "对话改草稿", pvPosLbl: "正向提示词", pvNegLbl: "负向提示词", pvExtraLbl: "额外要求（可选）", pvElTitle: "元素", pvElTitleHint: "选中一行后，加词只进它", hTitle: "历史数据", hdElements: "元素", hdNoImg: "无匹配图片", hLoose: "宽松匹配", hdTitle: "历史记录", hdDraft: "草稿（正向）", hdDraftNeg: "草稿（负向）", hdExtra: "额外要求", hdPrompt: "扩写结果（正向）", hdPromptNeg: "扩写结果（负向）", dcClear: "清空", dcInputPh: "说一句话改草稿，比如：把头发改成红色 / 加点雨天氛围…", dcEmptyTxt: "说一句话，让 AI 帮你改草稿", dcReasoning: "思考强度",
     dcApplied: "已应用", dcApply: "应用", dcRetry: "重答", dcBranch: "分支", dcDel: "删除",
     dcBranchNew: "新建分支", dcSent: "已发送", dcNoResult: "模型没有返回可用结果"},
   en: {
@@ -2481,7 +3092,7 @@ const I18N = {
     aiCrypto: "Top copyrights", aiSig: "Signature tags", aiUrl: "Homepage", aiRating: "Rating",
     aiEroRatio: "Ero ratio", aiSexTags: "Fetish focus", aiSoftTags: "Vibe", aiDeprecated: "Deprecated",
     aiArtlib: "Danbooru DB", aiLocal: "Local", aiEmpty: "(none)",
-    dcTitle: "Draft chat", hTitle: "History", hLoose: "Loose match", hdTitle: "History record", hdDraft: "Draft (positive)", hdDraftNeg: "Draft (negative)", hdExtra: "Extra requirement", hdPrompt: "Expansion (positive)", hdPromptNeg: "Expansion (negative)", dcClear: "Clear", dcInputPh: "Say something to edit the draft, e.g. make the hair red / add a rainy mood…", dcEmptyTxt: "Say something and let AI edit your draft", dcReasoning: "Reasoning",
+    dcTitle: "Draft chat", pvPosLbl: "Positive prompt", pvNegLbl: "Negative prompt", pvExtraLbl: "Extra requirement (optional)", pvElTitle: "Elements", pvElTitleHint: "Select a row to add tags into it", hTitle: "History", hdElements: "Elements", hdNoImg: "No matched images", hLoose: "Loose match", hdTitle: "History record", hdDraft: "Draft (positive)", hdDraftNeg: "Draft (negative)", hdExtra: "Extra requirement", hdPrompt: "Expansion (positive)", hdPromptNeg: "Expansion (negative)", dcClear: "Clear", dcInputPh: "Say something to edit the draft, e.g. make the hair red / add a rainy mood…", dcEmptyTxt: "Say something and let AI edit your draft", dcReasoning: "Reasoning",
     dcApplied: "Applied", dcApply: "Apply", dcRetry: "Retry", dcBranch: "Branch", dcDel: "Delete",
     dcBranchNew: "New branch", dcSent: "Sent", dcNoResult: "Model returned no usable result",
 
@@ -2563,6 +3174,12 @@ const I18N_MSG = {
 
 /** 纯中文短语 → 英文（autoEnText 用） */
 const TEXT_EN = {
+ "元素收藏": "Element Favorites",
+ "服装配饰": "Outfits & Accessories",
+ "动作姿态": "Poses & Gestures",
+ "物件道具": "Props",
+ "动物": "Animals",
+
  "0 张": "0 images",
  "2（多画师/画师串）": "2 (multiple artists / artist chain)",
  "3D/拟真渲染": "3D / Realistic render",
@@ -3720,6 +4337,8 @@ applyLang();
 var _sideCurTop = null;      // 当前实际像素位置（插值用）
 var _sideRaf = null;
 function showView(which){
+  // 非图库视图（提示词/画师/画师库/收藏）：隐藏顶栏里只属于图库的搜索/筛选/统计
+  try{ document.body.classList.toggle("view-clean", which !== "main"); }catch(e){}
   // 切视图后强制一次重绘：Chromium/WebView2 在合成层较多时，
   // 偶尔会留下一块【旧画面】不刷新，主动触发 reflow + repaint 可避免。
   document.body.style.transform = 'translateZ(0)';
@@ -7021,14 +7640,17 @@ async function checkUpdate(force, quiet){
       const cur = (r && r.current) ? r.current : "";
       tag.textContent = cur ? ("v" + cur) : "—";
       if(r && r.ok){
+        tag.classList.toggle("has-update", !!r.has_update);
         tag.title = r.has_update
-          ? ("发现新版本 " + r.latest + "（点击重新检查）")
+          ? ("发现新版本 " + r.latest + "（点击更新 / 重新检查）")
           : ("当前 v" + cur + "，已是最新（点击重新检查）");
       } else {
+        tag.classList.remove("has-update");
         tag.title = "上次检查失败：" + ((r && r.error) || "未知原因") + "（点击重试）";
       }
     }
-    if(quiet){ const b = _ub(); if(b) b.hidden = true; }
+    if(r && r.ok && r.has_update){ _showUpdateBar(r); }
+    else if(quiet){ const b = _ub(); if(b) b.hidden = true; }
     else _showUpdateBar(r);
     if(force){
       if(r && r.ok && r.has_update) showToast("🆕 发现新版本 " + r.latest);
@@ -7364,6 +7986,114 @@ function pvElShowMenu(id, x, y){
   if(top + r.height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - r.height - 8);
   m.style.left = left + "px"; m.style.top = top + "px";
 }
+function pvElFavList(){
+  return (PV.userCustom && Array.isArray(PV.userCustom.element_favs)) ? PV.userCustom.element_favs : [];
+}
+function pvElFavRoot(){
+  const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+  return nodes.find(n => n.kind === "element_fav_root") || nodes.find(n => !(n.parent || "") && n.name === "元素收藏") || null;
+}
+function pvElFavNodeIds(rootId){
+  const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+  const ids = new Set([rootId]);
+  let grew = true;
+  while(grew){
+    grew = false;
+    nodes.forEach(n=>{ if((n.parent || "") && ids.has(n.parent) && !ids.has(n.id)){ ids.add(n.id); grew = true; } });
+  }
+  return ids;
+}
+function pvIsElFavNode(id){
+  if(!id) return false;
+  const root = pvElFavRoot(); if(!root) return false;
+  return pvElFavNodeIds(root.id).has(id);
+}
+function pvElFavMatch(el){
+  if(!el) return [];
+  const nm = String(el.name || "").trim(), pr = String(el.prompt || "").trim(), ds = String(el.description || "").trim();
+  if(!nm && !pr && !ds) return [];
+  return pvElFavList().filter(f => String(f.name || "").trim() === nm && String(f.prompt || "").trim() === pr && String(f.description || "").trim() === ds);
+}
+function pvPaintElFavBtn(btn, el){
+  if(!btn || !el) return;
+  const ms = pvElFavMatch(el);
+  btn.textContent = ms.length ? "★" : "☆";
+  btn.classList.toggle("on", ms.length > 0);
+  btn.setAttribute("aria-pressed", ms.length ? "true" : "false");
+  btn.title = ms.length
+    ? _pvElT("已收藏到「元素收藏」（点击取消收藏）", "Saved to Element favorites (click to remove)")
+    : _pvElT("收藏这个元素到「元素收藏」", "Save this element to Element favorites");
+}
+function pvRefreshElFavBtn(elId){
+  const el = (PV.elements || []).find(e => e.id === elId); if(!el) return;
+  const row = [...document.querySelectorAll("#pvElList .pv-el-item")].find(r => r.dataset.id === elId);
+  if(!row) return;
+  const btn = row.querySelector(".pv-el-favbtn");
+  if(btn) pvPaintElFavBtn(btn, el);
+}
+function pvRefreshAllElFavBtns(){ (PV.elements || []).forEach(e => pvRefreshElFavBtn(e.id)); }
+async function pvRefreshElFavViewIfActive(){
+  if(PV.cat && PV.cat.indexOf("user:") === 0 && pvIsElFavNode(PV.cat.slice(5))){
+    await pvLoadTags(true);
+  }
+}
+async function pvRemoveElementFavs(el){
+  const ms = pvElFavMatch(el);
+  if(!ms.length) return;
+  const ok = await pvConfirm(_pvElT("从「元素收藏」移除这个元素？", "Remove this element from Element favorites?"));
+  if(!ok) return;
+  for(const f of ms){
+    try{
+      const r = await api("/api/prompt/user/element_fav", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"del", id:f.id})});
+      if(r && r.ok && r.custom) PV.userCustom = r.custom;
+    }catch(e){}
+  }
+  await pvReloadTree();
+  pvRefreshAllElFavBtns();
+  await pvRefreshElFavViewIfActive();
+  showToast(_pvElT("已取消收藏元素：", "Removed from favorites: ") + (String(el.name || "").trim() || _pvElT("未命名元素", "Unnamed element")));
+}
+async function pvToggleElementFav(elId){
+  const el = (PV.elements || []).find(e => e.id === elId); if(!el) return;
+  if(pvElFavMatch(el).length){ await pvRemoveElementFavs(el); return; }
+  const root = pvElFavRoot();
+  if(!root){ showToast(_pvElT("元素收藏还没初始化", "Element favorites is not initialized")); return; }
+  const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+  const opts = [];
+  const walk = (pid, pref)=>{
+    nodes.filter(n => (n.parent || "") === pid).sort((a,b)=>(a.order||0)-(b.order||0)).forEach(n=>{
+      opts.push({value:n.id, label:pref + n.name});
+      walk(n.id, pref + "　");
+    });
+  };
+  walk(root.id, "");
+  if(!opts.length) opts.push({value:root.id, label:root.name});
+  const _cur = (PV.cat && PV.cat.indexOf("user:") === 0) ? PV.cat.slice(5) : "";
+  const _def = opts.some(o => o.value === _cur) ? _cur : opts[0].value;
+  const v = await pvDlg(_pvElT("收藏元素到「元素收藏」", "Save element to Element favorites"), [
+    {id:"parent", label:_pvElT("收藏到哪个分类", "Category"), type:"select", options:opts, value:_def},
+    {id:"newcat", label:_pvElT("新建子类（可选）", "New subcategory (optional)"), placeholder:_pvElT("填了就新建在「元素收藏」下面", "Creates a new subcategory under Element favorites")},
+  ]);
+  if(!v) return;
+  let parent = v.parent || root.id;
+  const newcat = String(v.newcat || "").trim();
+  try{
+    if(newcat){
+      const nr = await api("/api/prompt/user/node", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"add", name:newcat, parent:root.id})});
+      if(!nr || !nr.ok){ showToast((nr && nr.error) || _pvElT("新建分类失败", "Failed to create category")); return; }
+      PV.userCustom = nr.custom || PV.userCustom;
+      parent = nr.id || parent;
+    }
+    const _favName = String(el.name || "").trim() || _pvElT("未命名元素", "Unnamed element");
+    const r = await api("/api/prompt/user/element_fav", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"add", parent, name:_favName, prompt: el.prompt || "", description: el.description || ""})});
+    if(!r || !r.ok){ showToast((r && r.error) || _pvElT("收藏失败", "Favorite failed")); return; }
+    PV.userCustom = r.custom || PV.userCustom;
+    await pvReloadTree();
+    pvRefreshAllElFavBtns();
+    await pvRefreshElFavViewIfActive();
+    showToast(_pvElT("★ 已收藏元素：", "★ Element saved: ") + _favName);
+  }catch(e){ showToast(_pvElT("收藏失败", "Favorite failed")); }
+}
 function pvRenderElements(){
   const list = $("pvElList");
   if(!list) return;
@@ -7379,7 +8109,9 @@ function pvRenderElements(){
     head.title = _pvElT("右键：限定推荐 / 删除元素；点左侧圆钮选中此行", "Right-click: limit recs / delete; click the left circle to select this row");
     const pick = document.createElement("button");
     pick.type = "button"; pick.className = "pv-el-pick";
-    pick.textContent = el.id === PV.scopeId ? "●" : "○";
+    pick.textContent = "";
+    pick.setAttribute("aria-pressed", el.id === PV.scopeId ? "true" : "false");
+    pick.setAttribute("aria-label", el.id === PV.scopeId ? _pvElT("取消选中，回到全局", "Unselect, back to global") : _pvElT("选中这个元素", "Select this element"));
     pick.title = el.id === PV.scopeId
       ? _pvElT("已选中：点一下取消选中，回到全局提示词", "Selected: click to unselect and return to global prompt")
       : _pvElT("选中这个元素（之后加的 tag 和推荐都针对它）", "Select this element (tags/recommendations then target it)");
@@ -7392,11 +8124,17 @@ function pvRenderElements(){
     nameInp.addEventListener("input", ()=>{
       el.name = nameInp.value;
       pvSaveDraft();
+      pvRefreshElFavBtn(el.id);
       pvUpdateElCurrent();
       if(el.id === PV.scopeId) pvScheduleScopeRefresh();
     });
     nameInp.addEventListener("keydown", ev => { if(ev.key === "Enter"){ ev.preventDefault(); nameInp.blur(); } });
     head.appendChild(nameInp);
+    const favBtn = document.createElement("button");
+    favBtn.type = "button"; favBtn.className = "pv-el-favbtn";
+    favBtn.onclick = (ev)=>{ ev.stopPropagation(); pvToggleElementFav(el.id); };
+    head.appendChild(favBtn);
+    pvPaintElFavBtn(favBtn, el);
     const tag = document.createElement("span");
     tag.className = "pv-el-tag";
     tag.textContent = el.id === PV.scopeId ? _pvElT("输入中", "Active") : _pvElT("未选中", "Idle");
@@ -7408,34 +8146,47 @@ function pvRenderElements(){
       ev.preventDefault(); ev.stopPropagation(); pvElShowMenu(el.id, ev.clientX, ev.clientY);
     });
     item.appendChild(head);
+    const mkField = (labelZh, labelEn, ta) => {
+      const f = document.createElement("label");
+      f.className = "pv-el-field";
+      const l = document.createElement("span");
+      l.className = "pv-el-flabel";
+      l.textContent = _pvElT(labelZh, labelEn);
+      f.appendChild(l); f.appendChild(ta);
+      return f;
+    };
     // 独立提示词框
     const pta = document.createElement("textarea");
     pta.className = "pv-el-prompt";
     pta.spellcheck = false;
-    pta.placeholder = _pvElT("元素提示词：选中此行后，点 tag / 推荐词都会加到这里…", "Element prompt: select this row, then clicked tags/recommendations are added here…");
+    pta.placeholder = _pvElT("点 tag / 推荐词都会加到这里…", "Clicked tags / recommendations are added here…");
     pta.value = el.prompt || "";
     pta.addEventListener("input", ()=>{
       el.prompt = pta.value;
       pvSaveDraft();
+      pvRefreshElFavBtn(el.id);
       if(el.id === PV.scopeId){ pvRefreshGridSel(); pvScheduleScopeRefresh(); }
     });
     pta.addEventListener("keydown", pvWeightKey);
-    item.appendChild(pta);
+    item.appendChild(mkField("提示词", "Prompt", pta));
     // 描述（可选）
     const dta = document.createElement("textarea");
     dta.className = "pv-el-desc";
     dta.spellcheck = false;
-    dta.placeholder = _pvElT("描述（可选）：外貌、性格、身份、和其他元素的关系…", "Description (optional): appearance, personality, role, relationship to other elements…");
+    dta.placeholder = _pvElT("外貌、身份、与其他元素的关系…（可选）", "Appearance, role, relationship to other elements… (optional)");
     dta.value = el.description || "";
     dta.addEventListener("input", ()=>{
       el.description = dta.value;
       pvSaveDraft();
+      pvRefreshElFavBtn(el.id);
       if(el.id === PV.scopeId) pvScheduleScopeRefresh();
     });
-    item.appendChild(dta);
+    item.appendChild(mkField("描述", "Description", dta));
     list.appendChild(item);
   });
   list.hidden = els.length === 0;
+  const _elTitle = $("pvElTitle");
+  if(_elTitle) _elTitle.hidden = els.length === 0;
   pvUpdateElCurrent();
   const addBtn = $("pvElAdd");
   if(addBtn) addBtn.textContent = _pvElT("＋ 添加元素", "＋ Add element");
@@ -7795,6 +8546,7 @@ function renderPvTree(){
   const uc = PV.userCustom || {};
   const nodes = uc.nodes || [];
   const utags = uc.tags || [];
+  const elFavRoot = nodes.find(n => n.kind === "element_fav_root") || nodes.find(n => !(n.parent || "") && n.name === "元素收藏") || null;
   const byParent = {};
   nodes.forEach(n=>{
     const p = n.parent || "";
@@ -7810,29 +8562,42 @@ function renderPvTree(){
     det.className = "pv-unode";
     det.dataset.nid = n.id;
     det.style.setProperty("--depth", depth);
+    const _isElFavRoot = !!(elFavRoot && n.id === elFavRoot.id);
+    const _isElFavNode = pvIsElFavNode(n.id);
+    if(_isElFavNode) det.classList.add("pv-elfav-node");
+    if(_isElFavRoot){ det.classList.add("pv-elfav-root"); det.open = true; }
     const sum = document.createElement("summary");
     sum.className = "pv-usum";
     sum.dataset.nid = n.id;
     // 这个节点包含的 tag 数（递归）
     const cnt = countNodeTags(n.id);
     sum.innerHTML = `<span class="pv-unm">${esc(n.name)}</span><span class="pv-cnt">${cnt}</span>`;
-    // 删除按钮
-    const del = document.createElement("button");
-    del.className = "pv-del"; del.textContent = "✕"; del.title = "删除";
-    del.onclick = (e)=>{ e.stopPropagation(); pvDelNode(n.id); };
-    sum.appendChild(del);
-    // 拖拽 handle（整行可拖）
-    sum.draggable = true;
-    sum.addEventListener("dragstart", (e)=>{
-      e.stopPropagation();
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", "node:" + n.id);
-      e.dataTransfer.setData("application/x-pv", "node:" + n.id);
-      det.classList.add("pv-dragging");
-    });
+    if(_isElFavNode) sum.classList.add("pv-elfav-sum");
+    // 删除按钮（元素收藏根固定保留，不提供删除）
+    if(!_isElFavRoot){
+      const del = document.createElement("button");
+      del.className = "pv-del"; del.textContent = "✕"; del.title = "删除";
+      del.onclick = (e)=>{ e.stopPropagation(); pvDelNode(n.id); };
+      sum.appendChild(del);
+    }
+    // 拖拽 handle（整行可拖；元素收藏根固定不拖）
+    sum.draggable = !_isElFavRoot;
+    if(!_isElFavRoot){
+      sum.addEventListener("dragstart", (e)=>{
+        e.stopPropagation();
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", "node:" + n.id);
+        e.dataTransfer.setData("application/x-pv", "node:" + n.id);
+        det.classList.add("pv-dragging");
+      });
+    }
     sum.addEventListener("dragend", ()=>{ det.classList.remove("pv-dragging"); });
     det.appendChild(sum);
-    sum.oncontextmenu = (e)=>{ e.preventDefault(); e.stopPropagation(); pvRenameUserNodeDialog(n.id, n.name); };
+    sum.oncontextmenu = (e)=>{
+      e.preventDefault(); e.stopPropagation();
+      if(_isElFavRoot) return;
+      pvRenameUserNodeDialog(n.id, n.name);
+    };
     sum.onclick = async (e)=>{
       e.stopPropagation();
       if(PV.selUserNode === n.id){
@@ -7900,11 +8665,22 @@ function renderPvTree(){
       const pp = (p.parent || "");
       if(pp && ids.has(pp)) cnt += 1;
     });
+    // 收藏元素（element_favs[].parent 属于这些节点）
+    ((PV.userCustom && PV.userCustom.element_favs) || []).forEach(f=>{
+      const fp = (f.parent || "");
+      if(fp && ids.has(fp)) cnt += 1;
+    });
     return cnt;
   }
 
-  // 顶层用户节点
-  (byParent[""] || []).forEach(n=> box.appendChild(makeNode(n, 0)));
+  // 顶层用户节点（跳过「元素收藏」根，它单独插到 ★收藏 之后、与通用/画师同级）
+  (byParent[""] || []).filter(n=> !(elFavRoot && n.id === elFavRoot.id)).forEach(n=> box.appendChild(makeNode(n, 0)));
+  if(elFavRoot){
+    const _elFavTree = makeNode(elFavRoot, 0);
+    _elFavTree.classList.add("pv-elfav-root");
+    _elFavTree.open = true;
+    box.insertBefore(_elFavTree, box.children[1] || null);
+  }
   // 顶层 tag（parent=""，没有归类的）
   // （暂不展示顶层 tag，避免和官方树混）
 
@@ -8222,11 +8998,91 @@ async function pvPickGroup(cat, group, sub){
   pvHighlightTree();
   await pvLoadTags(true);
 }
+function pvRenderElFavView(nid){
+  const grid = $("pvGrid"); if(!grid) return;
+  grid.classList.add("pv-efav-grid");
+  grid.innerHTML = "";
+  const ids = pvElFavNodeIds(nid);
+  const q = String(PV.q || "").toLowerCase().trim();
+  const nodes = (PV.userCustom && PV.userCustom.nodes) || [];
+  const nodeName = {}; nodes.forEach(n => nodeName[n.id] = n.name);
+  const items = pvElFavList().filter(f => ids.has(f.parent || "")).filter(f => {
+    if(!q) return true;
+    return [f.name, f.prompt, f.description].some(x => String(x || "").toLowerCase().includes(q));
+  }).sort((a,b) => (a.order || 0) - (b.order || 0));
+  PV.items = items; PV.total = items.length;
+  const more = $("pvMore"); if(more) more.hidden = true;
+  const hint = $("pvHint");
+  if(hint) hint.textContent = _pvElT("元素收藏：共 " + items.length + " 个元素（点卡片加入草稿）", "Element favorites: " + items.length + " element" + (items.length === 1 ? "" : "s") + " (click a card to add)");
+  const cr = $("pvCrumbs");
+  if(cr){
+    const path = nodePath(nodes, nid);
+    cr.innerHTML = `<b>${esc(path)}</b>` + (PV.q ? ` › <b>${LANG === "en" ? "Search" : "搜"}：${esc(PV.q)}</b>` : "");
+  }
+  if(!items.length){
+    grid.innerHTML = `<div class="pv-efav-empty">${esc(PV.q ? _pvElT("这个分类里没有匹配的收藏元素", "No matching favorite elements here") : _pvElT("这个分类还没有收藏元素；在右侧草稿区的元素行点 ☆ 就能收藏进来", "No favorite elements here yet — click ☆ on an element row in the draft panel to save one"))}</div>`;
+    return;
+  }
+  items.forEach(f => {
+    const card = document.createElement("div"); card.className = "pv-efav-card"; card.dataset.id = f.id || "";
+    const nm = String(f.name || "").trim() || _pvElT("未命名元素", "Unnamed element");
+    card.innerHTML = `<div class="pv-efav-head"><span class="pv-efav-name" title="${esc(nm)}">${esc(nm)}</span><button type="button" class="pv-efav-del" title="${esc(_pvElT("从收藏移除", "Remove from favorites"))}">✕</button></div>`
+      + (f.prompt ? `<div class="pv-efav-sec"><span class="pv-efav-lbl">${esc(_pvElT("提示词", "PROMPT"))}</span><div class="pv-efav-p">${esc(f.prompt)}</div></div>` : "")
+      + (f.description ? `<div class="pv-efav-sec"><span class="pv-efav-lbl">${esc(_pvElT("描述", "DESCRIPTION"))}</span><div class="pv-efav-d">${esc(f.description)}</div></div>` : "")
+      + `<div class="pv-efav-foot"><span class="pv-efav-cat">${esc(nodeName[f.parent] || "")}</span><span class="pv-efav-add">＋ ${esc(_pvElT("加入元素", "Add element"))}</span></div>`;
+    card.onclick = ()=>pvAddFavoriteElementToDraft(f);
+    const del = card.querySelector(".pv-efav-del");
+    if(del) del.onclick = (ev)=>{ ev.stopPropagation(); pvDeleteElFav(f.id); };
+    grid.appendChild(card);
+  });
+  if(LANG === "en") try{ autoEnText(); }catch(e){}
+}
+function pvAddFavoriteElementToDraft(f){
+  if(!f) return;
+  const nm = String(f.name || "").trim() || _pvElT("未命名元素", "Unnamed element");
+  const pr = String(f.prompt || ""); const ds = String(f.description || "");
+  let el = (PV.elements || []).find(e => String(e.name||"").trim() === nm && String(e.prompt||"").trim() === pr.trim() && String(e.description||"").trim() === ds.trim());
+  if(el){
+    PV.scopeId = el.id;
+  } else {
+    el = {id: "el_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6), name: nm, prompt: pr, description: ds};
+    PV.elements = PV.elements || [];
+    PV.elements.push(el);
+    PV.scopeId = el.id;
+  }
+  pvSaveDraft();
+  pvRenderElements();
+  pvRefreshGridSel();
+  if(typeof pvUpdateElCurrent === "function") pvUpdateElCurrent();
+  const row = [...document.querySelectorAll("#pvElList .pv-el-item")].find(x => x.dataset.id === el.id);
+  if(row){ try{ row.scrollIntoView({block:"nearest", behavior:"smooth"}); }catch(e){} }
+  if(PV.llmOn && typeof pvScheduleScopeRefresh === "function") pvScheduleScopeRefresh();
+  showToast(_pvElT("已加入元素：", "Added element: ") + nm);
+}
+async function pvDeleteElFav(fid){
+  if(!fid) return;
+  const ok = await pvConfirm(_pvElT("从「元素收藏」移除这个元素？", "Remove this element from Element favorites?"));
+  if(!ok) return;
+  try{
+    const r = await api("/api/prompt/user/element_fav", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"del", id:fid})});
+    if(!r || !r.ok){ showToast((r && r.error) || _pvElT("删除失败", "Failed to remove")); return; }
+    PV.userCustom = r.custom || PV.userCustom;
+    await pvReloadTree();
+    pvRefreshAllElFavBtns();
+    await pvRefreshElFavViewIfActive();
+    showToast(_pvElT("已从元素收藏移除", "Removed from Element favorites"));
+  }catch(e){ showToast(_pvElT("删除失败", "Failed to remove")); }
+}
 async function pvLoadTags(reset){
   if(PV_LOADING_MORE) return;
   PV_LOADING_MORE = true;
   if(reset){ PV.page = 1; PV.items = []; $("pvGrid").innerHTML = ""; }
   try{
+    if(PV.cat && PV.cat.indexOf("user:") === 0 && pvIsElFavNode(PV.cat.slice(5))){
+      pvRenderElFavView(PV.cat.slice(5));
+      return;
+    }
+    const _pg = $("pvGrid"); if(_pg) _pg.classList.remove("pv-efav-grid");
     const qs = new URLSearchParams();
     if(PV.cat && PV.cat.indexOf("user:") === 0){
       qs.set("user_parent", PV.cat.slice(5));
@@ -8972,7 +9828,19 @@ window.addEventListener("DOMContentLoaded", ()=>{
   const neg = $("pvNeg"); if(neg) neg.oninput = ()=>{ PV.draftNeg = neg.value; pvSaveDraft(); pvRenderDraftCount(); };
   const cp = $("pvCopyPos"); if(cp) cp.onclick = ()=>{ navigator.clipboard.writeText(PV.draftPos); showToast("已复制正向"); };
   const cn = $("pvCopyNeg"); if(cn) cn.onclick = ()=>{ navigator.clipboard.writeText(PV.draftNeg); showToast("已复制负向"); };
-  const cl = $("pvClearDraft"); if(cl) cl.onclick = ()=>{ PV.draftPos = ""; PV.draftNeg = ""; PV.extraReq = ""; pos.value = ""; neg.value = ""; if($("pvExtra")) $("pvExtra").value = ""; pvSaveDraft(); pvRenderDraftCount(); };
+  const cl = $("pvClearDraft"); if(cl) cl.onclick = ()=>{
+    PV.draftPos = ""; PV.draftNeg = ""; PV.extraReq = "";
+    PV.elements = []; PV.scopeId = "";
+    if(PV._elRefreshTimer){ clearTimeout(PV._elRefreshTimer); PV._elRefreshTimer = null; }
+    pos.value = ""; neg.value = ""; if($("pvExtra")) $("pvExtra").value = "";
+    const _em = $("pvElMenu"); if(_em) _em.hidden = true;
+    const _eb = $("pvExpandBox"); if(_eb) _eb.hidden = true;
+    const _eo = $("pvExpandOut"); if(_eo) _eo.value = "";
+    const _en = $("pvExpandNeg"); if(_en) _en.value = "";
+    pvSaveDraft(); pvRenderDraftCount(); pvRenderElements(); pvRefreshGridSel();
+    if(typeof pvOnScopeChanged === "function") pvOnScopeChanged();
+    showToast(_pvElT("已清空草稿和元素", "Draft and elements cleared"));
+  };
 });
 
 
@@ -9341,10 +10209,24 @@ function hdShowImg(i){
   if(img && im) img.src = imgUrl(im.source || "comfyui", im.file);
   [...document.querySelectorAll(".hd-thumb")].forEach((el, k)=>el.classList.toggle("on", k === i));
 }
+function _histElements(h){
+  const arr = (h && Array.isArray(h.elements)) ? h.elements : [];
+  const out = [];
+  arr.forEach(e=>{
+    if(!e || typeof e !== "object") return;
+    const nm = String(e.name || "").trim();
+    const pr = String(e.prompt || "").trim();
+    const ds = String(e.description || "").trim();
+    if(nm || pr || ds) out.push({name: nm, prompt: pr, description: ds});
+  });
+  return out;
+}
+function _histElName(el){ return String((el && el.name) || "").trim() || _pvElT("未命名元素", "Unnamed element"); }
 function hdOpen(h){
   const ov = $("hDetailOverlay"); if(!ov || !h) return;
   HD_IMGS = (h.images || []).filter(x => x && x.file);
   HD_IDX = 0;
+  const _noImg = $("hdNoImg"); if(_noImg) _noImg.hidden = HD_IMGS.length > 0;
   const img = $("hdImg");
   if(img && HD_IMGS.length) img.src = imgUrl(HD_IMGS[0].source || "comfyui", HD_IMGS[0].file);
   if(img && !HD_IMGS.length) img.removeAttribute("src");
@@ -9377,6 +10259,29 @@ function hdOpen(h){
   const set = (id, v)=>{ const el = $(id); if(el) el.value = v || ""; };
   set("hdDraft", h.draft); set("hdDraftNeg", h.draft_neg); set("hdExtra", h.extra);
   set("hdPrompt", h.prompt); set("hdPromptNeg", h.negative);
+  const _els = _histElements(h);
+  const _elRow = $("hdElementsRow"), _elBox = $("hdElements");
+  if(_elRow && _elBox){
+    _elRow.hidden = !_els.length;
+    _elBox.innerHTML = "";
+    _els.forEach((el, idx)=>{
+      const card = document.createElement("div"); card.className = "hd-el-card";
+      const nm = document.createElement("div"); nm.className = "hd-el-name";
+      const idxEl = document.createElement("span"); idxEl.className = "hd-el-idx"; idxEl.textContent = String(idx + 1);
+      const nmEl = document.createElement("span"); nmEl.textContent = _histElName(el);
+      nm.appendChild(idxEl); nm.appendChild(nmEl); card.appendChild(nm);
+      const addField = (label, value, cls)=>{
+        const f = document.createElement("div"); f.className = "hd-el-field";
+        const k = document.createElement("div"); k.className = "hd-el-k"; k.textContent = label;
+        const v = document.createElement("div"); v.className = "hd-el-v" + (cls ? " " + cls : "") + (value ? "" : " empty");
+        v.textContent = value || _pvElT("（空）", "(empty)");
+        f.appendChild(k); f.appendChild(v); card.appendChild(f);
+      };
+      addField(_pvElT("提示词", "Prompt"), el.prompt, "mono");
+      addField(_pvElT("描述", "Description"), el.description, "");
+      _elBox.appendChild(card);
+    });
+  }
   const ts = h.ts ? new Date(h.ts*1000).toLocaleString() : "";
   const sub = $("hdSub"); if(sub) sub.textContent = ts;
   ov.hidden = false;
@@ -9384,6 +10289,7 @@ function hdOpen(h){
   ov.dataset.draft = h.draft || ""; ov.dataset.draftNeg = h.draft_neg || "";
   ov.dataset.extra = h.extra || ""; ov.dataset.prompt = h.prompt || "";
   ov.dataset.neg = h.negative || "";
+  ov.dataset.elements = JSON.stringify(_els);
 }
 function hdClose(){ const ov = $("hDetailOverlay"); if(ov) ov.hidden = true; }
 function renderHistory(items){
@@ -9394,17 +10300,44 @@ function renderHistory(items){
   }
   body.innerHTML = "";
   items.forEach(h=>{
-    const d = document.createElement("div");
+    const d = document.createElement("article");
     d.className = "h-item";
     const ts = h.ts ? new Date(h.ts * 1000).toLocaleString() : "";
-    const kind = h.kind === "expand_detailed" ? "全类扩写" : "扩写";
+    const isDetailed = h.kind === "expand_detailed";
+    const kind = isDetailed ? _pvElT("全类扩写", "Category expand") : _pvElT("扩写", "Expand");
     const imgs = h.images || [];
+    const els = _histElements(h);
+    const elsHtml = els.length ? `
+      <div class="h-els">
+        <div class="h-els-hd"><span>${_pvElT("元素", "ELEMENTS")}</span><span class="h-els-count">${els.length}</span></div>
+        ${els.slice(0,2).map(e=>`
+          <div class="h-el">
+            <span class="h-el-name" title="${esc(_histElName(e))}">${esc(_histElName(e))}</span>
+            <span class="h-el-info">
+              ${e.prompt ? `<span class="h-el-p" title="${esc(e.prompt)}">${esc(e.prompt)}</span>` : ""}
+              ${e.description ? `<span class="h-el-d" title="${esc(e.description)}">${esc(e.description)}</span>` : ""}
+              ${(!e.prompt && !e.description) ? `<span class="h-el-d">${_pvElT("仅名称", "name only")}</span>` : ""}
+            </span>
+          </div>`).join("")}
+        ${els.length > 2 ? `<div class="h-el-more">+ ${els.length - 2} ${_pvElT("个元素", "more")}</div>` : ""}
+      </div>` : "";
+    const draftHtml = h.draft ? `<div class="h-row"><span class="h-lbl">${_pvElT("草稿", "DRAFT")}</span><div class="h-draft">${esc(String(h.draft).slice(0, 200))}</div></div>` : "";
+    const promptHtml = h.prompt ? `<div class="h-row"><span class="h-lbl">${_pvElT("扩写结果", "EXPANSION")}</span><div class="h-prompt">${esc(String(h.prompt).slice(0, 220))}</div></div>` : "";
+    const extraHtml = h.extra ? `<div class="h-extra"><b>${_pvElT("额外要求", "Extra")}</b><span>${esc(String(h.extra).slice(0, 200))}</span></div>` : "";
+    const imgsHtml = imgs.length
+      ? `<div class="h-imgs">${imgs.slice(0, 6).map(im => `<div class="h-img" data-file="${esc(im.file)}" title="${esc(im.file)}"><img loading="lazy" src="${thumbUrl(im.source || "comfyui", im.file, 64)}"></div>`).join("")}${imgs.length > 6 ? `<span class="h-more-imgs">+${imgs.length - 6}</span>` : ""}</div>`
+      : `<div class="h-noimgs">${_pvElT("没有匹配到图", "No matched images")}</div>`;
     d.innerHTML = `
-      <div class="h-head"><b>${esc(kind)}</b><span>${esc(ts)}</span></div>
-      ${h.draft ? `<div class="h-draft">${esc(h.draft.slice(0, 200))}</div>` : ""}
-      ${h.prompt ? `<div class="h-prompt">${esc(h.prompt.slice(0, 220))}</div>` : ""}
-      ${h.extra ? `<div class="h-none">额外要求：${esc(h.extra)}</div>` : ""}
-      ${imgs.length ? `<div class="h-imgs">${imgs.map(im => `<div class="h-img" data-file="${esc(im.file)}" title="${esc(im.file)}"><img loading="lazy" src="${thumbUrl(im.source || "comfyui", im.file, 64)}"></div>`).join("")}</div>` : `<div class="h-none">${LANG === "en" ? "No matching images" : "没有匹配到图"}</div>`}
+      <div class="h-head">
+        <span class="h-kind${isDetailed ? " detailed" : ""}">${esc(kind)}</span>
+        <span class="h-ts">${esc(ts)}</span>
+        <span class="h-imgcount">${imgs.length ? (LANG === "en" ? imgs.length + (imgs.length === 1 ? " image" : " images") : imgs.length + " 张图") : ""}</span>
+      </div>
+      ${elsHtml}
+      ${draftHtml}
+      ${promptHtml}
+      ${extraHtml}
+      ${imgsHtml}
     `;
     d.onclick = ()=>{ hdOpen(h); };
     body.appendChild(d);
@@ -9435,17 +10368,28 @@ function renderHistory(items){
     const send = document.getElementById("hdSend");
     if(send) send.onclick = ()=>{
       const v = (document.getElementById("hDetailOverlay")||{}).dataset || {};
+      let _els = [];
+      try{ _els = JSON.parse(v.elements || "[]"); }catch(_e){ _els = []; }
+      if(!Array.isArray(_els)) _els = [];
       if(typeof PV !== "undefined"){
         PV.draftPos = v.draft || ""; PV.draftNeg = v.draftNeg || ""; PV.extraReq = v.extra || "";
         const p = $("pvPos"); if(p) p.value = PV.draftPos;
         const n = $("pvNeg"); if(n) n.value = PV.draftNeg;
         const ex = $("pvExtra"); if(ex) ex.value = PV.extraReq || "";
+        if(typeof pvElementsSanitize === "function"){
+          PV.elements = pvElementsSanitize(_els);
+          PV.scopeId = "";
+          if(PV._elRefreshTimer){ clearTimeout(PV._elRefreshTimer); PV._elRefreshTimer = null; }
+          if(typeof pvRenderElements === "function") pvRenderElements();
+          if(typeof pvRefreshGridSel === "function") pvRefreshGridSel();
+        }
         if(typeof pvSaveDraft === "function") pvSaveDraft();
         if(typeof pvRenderDraftCount === "function") pvRenderDraftCount();
+        if(typeof pvOnScopeChanged === "function" && PV.llmOn) pvOnScopeChanged();
       }
-      // 如果扩写面板存在则也填入
       const box = $("pvExpandBox"); if(box){ box.hidden = false; const o = $("pvExpandOut"); if(o) o.value = v.prompt || ""; const n2 = $("pvExpandNeg"); if(n2) n2.value = v.neg || ""; }
-      hdClose(); showToast("已发送到提示词工作台");
+      hdClose();
+      showToast((LANG === "en" ? "Sent to prompt workbench" : "已发送到提示词工作台") + (_els.length ? (LANG === "en" ? " (" + _els.length + " elements)" : "（含 " + _els.length + " 个元素）") : ""));
     };
   });
 })();
@@ -9613,6 +10557,7 @@ function renderHistory(items){
     <div class="hd-body">
       <div class="hd-left">
         <img id="hdImg" alt="">
+        <span class="hd-noimg" id="hdNoImg" data-i18n="hdNoImg" hidden>无匹配图片</span>
         <button class="hd-arr hd-prev" id="hdPrev" title="◀">‹</button>
         <button class="hd-arr hd-next" id="hdNext" title="▶">›</button>
       </div>
@@ -9620,6 +10565,10 @@ function renderHistory(items){
         <div class="hd-row"><label data-i18n="hdDraft">草稿（正向）</label><textarea id="hdDraft" class="pv-ta" readonly></textarea></div>
         <div class="hd-row"><label data-i18n="hdDraftNeg">草稿（负向）</label><textarea id="hdDraftNeg" class="pv-ta" readonly></textarea></div>
         <div class="hd-row"><label data-i18n="hdExtra">额外要求</label><textarea id="hdExtra" class="pv-ta" readonly></textarea></div>
+        <div class="hd-row hd-elements-row" id="hdElementsRow" hidden>
+          <label data-i18n="hdElements">元素</label>
+          <div class="hd-elements" id="hdElements"></div>
+        </div>
         <div class="hd-row"><label data-i18n="hdPrompt">扩写结果（正向）</label><textarea id="hdPrompt" class="pv-ta" readonly></textarea></div>
         <div class="hd-row"><label data-i18n="hdPromptNeg">扩写结果（负向）</label><textarea id="hdPromptNeg" class="pv-ta" readonly></textarea></div>
         <div class="hd-btns">

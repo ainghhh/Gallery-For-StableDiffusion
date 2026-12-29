@@ -1,5 +1,73 @@
 # 更新日志
 
+## v1.5.1（2026-12-29）
+
+这一版重点：**历史数据带上元素**、**元素收藏**、**清空联动元素**、**界面/字体整体美化与精简**，并修复 **检查更新找不到新版本**。
+
+### 新增：历史数据保存/显示元素
+
+- 扩写、全类扩写成功写入历史时，会把本次用到的元素（名称 / 提示词 / 描述）一起保存；无元素时不写 `elements`，旧历史保持兼容
+- 历史卡片显示元素摘要（名称、提示词、描述，最多预览 2 个，其余显示 `+N 个元素`）
+- 历史灯箱显示全部元素卡片：序号、名称、提示词、描述
+- 「发送到提示词工作台」现在会连同元素一起恢复：草稿、负向、额外要求、扩写结果、元素行全部回来，并清空旧选中状态
+
+### 新增：独立「元素收藏」
+
+- 左侧分类树顶层新增「元素收藏」（在 ★收藏 后面，与通用、画师同级）；根节点固定保留，内部可继续细分（新建子类 / 重命名 / 删除 / 拖动排序）
+- 预置 5 个分类，每个分类放 1 个示例：
+  - 人物：银发剑士
+  - 服装配饰：黑色长风衣
+  - 动作姿态：按剑而立
+  - 物件道具：长剑
+  - 动物：黑猫
+- 右侧草稿区每个元素行标题栏新增 ☆/★ 收藏按钮：
+  - 点 ☆ 弹出收藏窗口，选一个分类（也可直接填新建子类），保存后变 ★
+  - 点 ★ 再确认即取消收藏
+  - 收藏状态按「名称 + 提示词 + 描述」完全一致匹配
+- 点击左侧元素收藏分类：中间网格显示收藏元素卡片（名称 / 提示词 / 描述 / 分类 / 加入按钮）
+  - 点卡片把元素加入草稿元素区；内容完全相同时不重复添加，直接选中已有行，并显示 ★
+  - 卡片右上角 ✕ 可从收藏移除；搜索框可按名称/提示词/描述过滤
+- 元素收藏保存在 `userdata/prompt_tags/user_custom.json` 的 `element_favs`，独立于草稿和本地图库数据
+
+### 修复与联动：清空 / 草稿
+
+- 「清空」现在会同时清除：正向 / 负向 / 额外要求、全部元素行、当前元素选中状态、推荐卡片与刷新定时器；扩写结果也一起清空并收起
+- 「元素收藏」是独立收藏，清空草稿不会动它
+- 修复空「扩写结果」框在未扩写时仍一直显示占地方的问题（CSS `display` 覆盖 `hidden`）
+
+### 界面与字体美化
+
+- 全局界面字体改为 `Segoe UI Variable / Segoe UI / Microsoft YaHei UI / PingFang SC / Noto Sans SC`；提示词区域使用 `Cascadia Code / JetBrains Mono / Consolas` 等宽字体
+- 草稿区重新排版：正向 / 负向 / 额外要求加小标题；输入框圆角、留白、聚焦光圈统一；草稿标题加数量胶囊
+- 元素区改成独立卡片：圆钮、名称、星标收藏、状态标签、`提示词`/`描述` 小标题；选中行有强调边框、左侧色条和阴影
+- 历史数据面板改为自适应多列卡片：类型徽章、时间、图片数、元素摘要、草稿/扩写结果/额外要求分区；历史灯箱同步美化，无图时显示占位提示
+- 亮色 / 暗色主题都适配
+
+### 界面精简：非图库视图隐藏无关控件
+
+- 提示词 / 画师 / 画师库 / 收藏视图自动隐藏图库专属控件：顶栏全局搜索、高级搜索、模型/LoRA/筛选、排序、网格密度、刷新、收藏筛选、图片统计、顶部索引进度条
+- 切回 ComfyUI / WebUI / 视频图库时这些控件自动恢复
+- 提示词工具栏重排为统一卡片两行：
+  - 第一行：tag 搜索、搜索按钮、排序、只看有图
+  - 第二行：推荐开关、扩写、全类扩写、破甲（测试）、对话改草稿，右侧显示数量提示
+- 提示词相关功能全部保留，没有删除功能
+
+### 修复：检查更新找不到新版本
+
+- 原因：更新检查依赖 GitHub API 匿名接口（60 次/小时）；共享网络出口触发 **403 限流**时旧逻辑直接判定检查失败；另外前端静默检查在 24 小时内即使服务端查到新版本也不显示更新条
+- 服务端新增回退：API 限流 / 404 / 解析失败时自动改用 `github.com/.../releases.atom` + `releases/expanded_assets` 页面获取最新版本号与 `.zip` 下载地址（不走 API 限额）
+- 服务端缓存从 30 分钟缩短到 5 分钟
+- 前端：只要检测到新版本，无论静默检查还是手动检查都会显示更新条；版本号标签高亮
+- 一键更新仍走原来的下载→校验 zip→备份用户数据→重启替换流程；手动下载入口始终可用
+
+### English summary
+
+- **History with elements**: expansion history now stores element name/prompt/description; history cards and lightbox display them; "Send to prompt workbench" restores elements together with draft fields.
+- **Element favorites**: new top-level "元素收藏" tree next to ★ Favorites / General / Artists with 5 preset subcategories (人物 / 服装配饰 / 动作姿态 / 物件道具 / 动物), one sample each; ☆/★ button on each element row saves/un-saves to a chosen category (can create a new subcategory in the dialog); clicking a favorite card adds it to the draft elements (deduplicated).
+- **Clear links to elements**: 清空 now clears draft text, all element rows, active element and expansion output; favorites are preserved.
+- **UI polish & cleanup**: improved UI fonts and prompt mono font, card-based draft/element/history styling, light/dark support; gallery-only search/filters/stats/index bar are hidden in Prompt/Artist/Artists DB/Favorites views and restored in gallery; prompt toolbar regrouped into a compact two-row card.
+- **Update check fix**: anonymous GitHub API 403 rate-limit now falls back to github.com `releases.atom` + `expanded_assets` HTML; server cache reduced to 5 minutes; update bar is shown whenever a new release is found even on silent auto-check; version tag highlights when update is available.
+
 ## v1.5.0（2026-12-26）
 
 这一版重点：**提示词工作台「元素」**（多角色 / 多物件各自独立提示词与描述）、**限定推荐优先区分元素**、**工作台布局与已选 tag 折叠**。

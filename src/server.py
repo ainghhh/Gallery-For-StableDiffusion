@@ -1133,7 +1133,7 @@ def _prune_backups(keep=3):
 # ---------------------------------------------------------------------------
 _GITHUB_REPO = "ainghhh/Gallery-For-StableDiffusion"
 _UPDATE_CACHE = {"at": 0.0, "data": None}
-_UPDATE_TTL = 1800.0          # 30 分钟
+_UPDATE_TTL = 300.0           # 5 分钟（发布新版本后尽快发现；接口失败会自动回退网页源）
 
 
 def _ver_tuple(v):
@@ -1148,8 +1148,65 @@ def _ver_tuple(v):
         return (0,)
 
 
+def _gh_web_release_info():
+    """不走 GitHub API 的最新 Release 查询（releases.atom + expanded_assets HTML）。
+    用于 API 匿名限流（403）/ 404 / 解析失败时回退；返回结构与 API 响应相近。"""
+    import html as _html
+    import urllib.parse as _up
+    base = "https://github.com/%s" % _GITHUB_REPO
+    hdr = {"Accept": "application/atom+xml", "User-Agent": "Gallery4ComfyUI-UpdateCheck"}
+    raw, _h = _http_open(base + "/releases.atom", headers=hdr, timeout=12, tries=2)
+    xml = raw.decode("utf-8", "replace")
+    ents = re.findall(r"<entry>(.*?)</entry>", xml, re.S)
+    if not ents:
+        raise ValueError("Release feed 为空")
+    ent = ents[0]
+    m = re.search(r"<id>tag:github\.com,2008:Repository/\d+/([^<]+)</id>", ent)
+    tag = _html.unescape(m.group(1)).strip() if m else ""
+    if not tag:
+        m = re.search(r'href="[^"]*/releases/tag/([^"/]+)"', ent)
+        tag = _html.unescape(m.group(1)).strip() if m else ""
+    if not tag:
+        raise ValueError("Release feed 没返回版本号")
+    m = (re.search(r'<link[^>]+rel="alternate"[^>]+href="([^"]+)"', ent)
+         or re.search(r'<link[^>]+href="([^"]+)"[^>]+rel="alternate"', ent))
+    url = _html.unescape(m.group(1)) if m else (base + "/releases/tag/" + _up.quote(tag))
+    m = re.search(r"<updated>([^<]+)</updated>", ent)
+    published = m.group(1).strip() if m else ""
+    notes = ""
+    m = re.search(r"<content[^>]*>(.*?)</content>", ent, re.S)
+    if m:
+        t = _html.unescape(m.group(1))
+        t = re.sub(r"<(?:br|/p|/li|/h[1-6])\b[^>]*>", "\n", t, flags=re.I)
+        t = re.sub(r"<[^>]+>", "", t)
+        t = _html.unescape(t)
+        t = re.sub(r"[ \t]+\n", "\n", t)
+        t = re.sub(r"\n{3,}", "\n\n", t).strip()
+        notes = t[:4000]
+    asset_url, asset_name = "", ""
+    try:
+        raw2, _h2 = _http_open(
+            base + "/releases/expanded_assets/" + _up.quote(tag, safe=""),
+            headers={"Accept": "text/html", "User-Agent": "Gallery4ComfyUI-UpdateCheck"},
+            timeout=12, tries=2)
+        ht = raw2.decode("utf-8", "replace")
+        hrefs = re.findall(r'href="([^"]*/releases/download/[^"]+)"', ht)
+        zip_href = next((x for x in hrefs if x.lower().split("?")[0].endswith(".zip")), "")
+        if zip_href:
+            zip_href = _html.unescape(zip_href)
+            asset_url = zip_href if zip_href.startswith("http") else "https://github.com" + zip_href
+            asset_name = _up.unquote(asset_url.split("?")[0].rsplit("/", 1)[-1])
+    except Exception:
+        pass
+    assets = ([{"name": asset_name, "browser_download_url": asset_url, "size": 0}]
+              if asset_url else [])
+    return {"tag_name": tag, "html_url": url, "body": notes,
+            "published_at": published, "assets": assets}
+
+
 async def api_update_check(request):
-    """检查有没有新版本。永不抛异常。"""
+    """检查有没有新版本。永不抛异常。
+    API 被匿名限流（403）或 404 时自动回退到网页版 Release 渠道。"""
     import time as _t
     force = (request.query.get("force") or "").lower() in ("1", "true", "yes")
     now = _t.time()
@@ -1160,29 +1217,35 @@ async def api_update_check(request):
     cur = getattr(CFG, "VERSION", "0.0.0")
     out = {"ok": False, "current": cur, "latest": "", "has_update": False,
            "url": "https://github.com/%s/releases" % _GITHUB_REPO,
-           "notes": "", "published_at": "", "error": "", "cached": False}
+           "notes": "", "published_at": "", "error": "", "cached": False,
+           "source": ""}
     try:
-        gh_headers = {"Accept": "application/vnd.github+json",
-                      "User-Agent": "Gallery4ComfyUI-UpdateCheck"}
         j = None
+        src = "api"
         try:
-            raw, _h = _http_open(
-                "https://api.github.com/repos/%s/releases/latest" % _GITHUB_REPO,
-                headers=gh_headers, timeout=12, tries=3)
-            j = json.loads(raw.decode("utf-8", "replace"))
-        except Exception as e1:
-            # 仓库里只有预发布版时 /latest 会 404 —— 回退到列表里挑最新的正式版
-            if "404" not in str(e1):
-                raise
-            raw, _h = _http_open(
-                "https://api.github.com/repos/%s/releases?per_page=10" % _GITHUB_REPO,
-                headers=gh_headers, timeout=12, tries=3)
-            arr = json.loads(raw.decode("utf-8", "replace"))
-            cand = [x for x in (arr or [])
-                    if isinstance(x, dict) and not x.get("draft") and not x.get("prerelease")]
-            if not cand:
-                raise ValueError("没有找到正式发布版本")
-            j = cand[0]
+            gh_headers = {"Accept": "application/vnd.github+json",
+                          "User-Agent": "Gallery4ComfyUI-UpdateCheck"}
+            try:
+                raw, _h = _http_open(
+                    "https://api.github.com/repos/%s/releases/latest" % _GITHUB_REPO,
+                    headers=gh_headers, timeout=12, tries=3)
+                j = json.loads(raw.decode("utf-8", "replace"))
+            except Exception as e1:
+                if "404" not in str(e1):
+                    raise
+                raw, _h = _http_open(
+                    "https://api.github.com/repos/%s/releases?per_page=10" % _GITHUB_REPO,
+                    headers=gh_headers, timeout=12, tries=3)
+                arr = json.loads(raw.decode("utf-8", "replace"))
+                cand = [x for x in (arr or [])
+                        if isinstance(x, dict) and not x.get("draft") and not x.get("prerelease")]
+                if not cand:
+                    raise ValueError("没有找到正式发布版本")
+                j = cand[0]
+        except Exception:
+            # 匿名 API 限流 403 / 404 / 解析失败：回退到 github.com 网页渠道
+            j = _gh_web_release_info()
+            src = "web"
         if not isinstance(j, dict):
             raise ValueError("GitHub 返回的不是 JSON 对象")
         latest = str(j.get("tag_name") or "").strip()
@@ -1193,20 +1256,24 @@ async def api_update_check(request):
         out["notes"] = str(j.get("body") or "")[:4000]
         out["published_at"] = str(j.get("published_at") or "")
         out["has_update"] = _ver_tuple(latest) > _ver_tuple(cur)
-        # 找发布包（优先 .zip），供一键更新使用
         asset_url, asset_size, asset_name = "", 0, ""
         for a in (j.get("assets") or []):
             nm = str(a.get("name") or "")
             if nm.lower().endswith(".zip"):
                 asset_url = str(a.get("browser_download_url") or "")
-                asset_size = int(a.get("size") or 0)
+                try:
+                    asset_size = int(a.get("size") or 0)
+                except Exception:
+                    asset_size = 0
                 asset_name = nm
                 break
         out["asset_url"] = asset_url
         out["asset_size"] = asset_size
         out["asset_name"] = asset_name
         out["can_auto_update"] = bool(asset_url)
+        out["source"] = src
         out["ok"] = True
+        out["error"] = ""
         _UPDATE_CACHE["data"] = out
         _UPDATE_CACHE["at"] = now
     except Exception as e:
@@ -1224,7 +1291,6 @@ async def api_update_check(request):
             out["error"] = "仓库或 Release 不存在"
         else:
             out["error"] = "检查失败：" + msg[:120]
-        # 失败时如果手里有旧的缓存，仍然返回旧结果并标注
         if _UPDATE_CACHE["data"] is not None:
             cached = dict(_UPDATE_CACHE["data"])
             cached["cached"] = True
@@ -1848,6 +1914,20 @@ async def api_user_custom(request):
     except Exception as e:
         return _json({"ok": False, "error": str(e)[:200]})
 
+async def api_user_element_fav(request):
+    try:
+        d = await request.json()
+        act = (d.get("action") or "add").strip()
+        if act == "del":
+            r = PT.uc_del_element_fav(str(d.get("id") or "").strip())
+        else:
+            r = PT.uc_add_element_fav((d.get("parent") or "").strip(), d.get("name") or "", d.get("prompt") or "", d.get("description") or "")
+        r["custom"] = PT.user_custom()
+        return _json(r)
+    except Exception as e:
+        return _json({"ok": False, "error": str(e)[:200]})
+
+
 async def api_user_cat(request):
     try:
         d = await request.json()
@@ -2127,6 +2207,22 @@ async def api_llm_draft_chat(request):
         return _json({"ok": False, "error": str(e)[:200]})
 
 
+def _clean_history_elements(raw):
+    """历史记录里保存的元素：只保留非空字段，限制长度，保持顺序。"""
+    out = []
+    if not isinstance(raw, list):
+        return out
+    for e in raw[:50]:
+        if not isinstance(e, dict):
+            continue
+        nm = str(e.get("name") or "").strip()[:160]
+        pr = str(e.get("prompt") or "").strip()[:4000]
+        ds = str(e.get("description") or "").strip()[:2000]
+        if nm or pr or ds:
+            out.append({"name": nm, "prompt": pr, "description": ds})
+    return out
+
+
 async def api_expansion_history(request):
     """扩写历史（最近 1000 轮）+ 每轮匹配的图。mode=strict(默认)|loose"""
     try:
@@ -2159,7 +2255,7 @@ async def api_llm_expand(request):
         )
         try:
             if isinstance(r, dict) and r.get("ok"):
-                G.append_expansion_history({
+                _rec = {
                     "kind": "expand",
                     "draft": data.get("tags", ""),
                     "draft_neg": data.get("negative", ""),
@@ -2168,7 +2264,11 @@ async def api_llm_expand(request):
                     "negative": r.get("negative", "") or "",
                     "armor": _armor,
                     "ts": int(__import__("time").time()),
-                })
+                }
+                _he = _clean_history_elements(_elements)
+                if _he:
+                    _rec["elements"] = _he
+                G.append_expansion_history(_rec)
         except Exception:
             pass
         return _json(r)
@@ -2197,7 +2297,7 @@ async def api_llm_expand_detailed(request):
         )
         try:
             if isinstance(r, dict) and r.get("ok"):
-                G.append_expansion_history({
+                _rec = {
                     "kind": "expand_detailed",
                     "draft": data.get("selected", ""),
                     "draft_neg": data.get("negative", ""),
@@ -2206,7 +2306,11 @@ async def api_llm_expand_detailed(request):
                     "negative": r.get("negative", "") or "",
                     "armor": _armor,
                     "ts": int(__import__("time").time()),
-                })
+                }
+                _he = _clean_history_elements(_elements)
+                if _he:
+                    _rec["elements"] = _he
+                G.append_expansion_history(_rec)
         except Exception:
             pass
         return _json(r)
@@ -2852,6 +2956,7 @@ def build_app():
     app.router.add_post(P + "/api/prompt/user/fav", api_user_fav)
     app.router.add_post(P + "/api/prompt/user/prompt", api_user_prompt)
     app.router.add_post(P + "/api/prompt/user/node", api_user_node)
+    app.router.add_post(P + "/api/prompt/user/element_fav", api_user_element_fav)
     app.router.add_post(P + "/api/prompt/user/catrename", api_user_catrename)
     app.router.add_post(P + "/api/llm/name_tag", api_llm_name_tag)
     app.router.add_get(P + "/api/lora/list", api_lora_list)

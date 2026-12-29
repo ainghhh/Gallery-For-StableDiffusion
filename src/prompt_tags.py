@@ -651,7 +651,8 @@ def _uc_path():
 
 def _uc_migrate(raw):
     """把旧的 cats/groups/tags 结构迁移成新 nodes/tags。"""
-    d = {"nodes": [], "tags": [], "favs": [], "prompts": [], "cat_renames": {}}
+    d = {"nodes": [], "tags": [], "favs": [], "prompts": [], "cat_renames": {},
+         "element_favs": [], "element_fav_seeded": False}
     if not isinstance(raw, dict):
         return d
     # 新格式：含 nodes 键 → 直接采用
@@ -662,12 +663,16 @@ def _uc_migrate(raw):
         if isinstance(raw.get("cat_renames"), dict):
             d["cat_renames"] = {str(a): str(b) for a, b in raw["cat_renames"].items()
                                 if str(a).strip() and str(b).strip()}
+        if raw.get("element_fav_seeded"):
+            d["element_fav_seeded"] = True
         return d
     # 迁移时 favs/prompts 原样保留
     if isinstance(raw.get("favs"), list):
         d["favs"] = raw["favs"]
     if isinstance(raw.get("prompts"), list):
         d["prompts"] = raw["prompts"]
+    if isinstance(raw.get("element_favs"), list):
+        d["element_favs"] = raw["element_favs"]
     # 旧格式：cats → 顶层节点；groups → 子节点；tags.cat/group → 挂到对应节点
     id_by_name = {}
     for i, c in enumerate(raw.get("cats") or []):
@@ -697,6 +702,133 @@ def _uc_migrate(raw):
     return d
 
 
+_ELEMENT_FAV_ROOT_NAME = "元素收藏"
+_ELEMENT_FAV_ROOT_KIND = "element_fav_root"
+_ELEMENT_FAV_PRESETS = [
+    ("el_fav_people", "人物", {
+        "id": "ef_sample_swordsman", "name": "银发剑士",
+        "prompt": "silver_hair, long_hair, black_coat, long_sword",
+        "description": "站在前景右侧，冷静警觉的剑士",
+    }),
+    ("el_fav_outfit", "服装配饰", {
+        "id": "ef_sample_coat", "name": "黑色长风衣",
+        "prompt": "black_coat, long_coat, belt",
+        "description": "黑色长风衣，腰间束带，衣摆微湿",
+    }),
+    ("el_fav_action", "动作姿态", {
+        "id": "ef_sample_stance", "name": "按剑而立",
+        "prompt": "standing, hand_on_hilt, serious",
+        "description": "在前景站立，手按剑柄，冷静警觉",
+    }),
+    ("el_fav_item", "物件道具", {
+        "id": "ef_sample_sword", "name": "长剑",
+        "prompt": "long_sword, unsheathed, steel_blade",
+        "description": "一把冷色钢制长剑，剑身细长",
+    }),
+    ("el_fav_animal", "动物", {
+        "id": "ef_sample_cat", "name": "黑猫",
+        "prompt": "black_cat, yellow_eyes, sitting",
+        "description": "后景窗台上的黑猫，金色眼睛",
+    }),
+]
+
+
+def _el_uniq_node_id(nodes, base):
+    used = {n.get("id") for n in nodes}
+    cid = base
+    k = 2
+    while cid in used:
+        cid = "%s_%d" % (base, k)
+        k += 1
+    return cid
+
+
+def _el_uniq_fav_id(favs, base):
+    used = {f.get("id") for f in favs}
+    fid = base
+    k = 2
+    while fid in used:
+        fid = "%s_%d" % (base, k)
+        k += 1
+    return fid
+
+
+def _el_fav_root_node(d):
+    nodes = d.get("nodes") or []
+    for n in nodes:
+        if n.get("kind") == _ELEMENT_FAV_ROOT_KIND:
+            return n
+    for n in nodes:
+        if not (n.get("parent") or "") and n.get("name") == _ELEMENT_FAV_ROOT_NAME:
+            return n
+    return None
+
+
+def _el_fav_subtree_ids(d, nid):
+    nodes = d.get("nodes") or []
+    ids = {str(nid)}
+    changed = True
+    while changed:
+        changed = False
+        for n in nodes:
+            p = n.get("parent") or ""
+            i = n.get("id")
+            if p and p in ids and i and i not in ids:
+                ids.add(i)
+                changed = True
+    return ids
+
+
+def _uc_seed_element_favs(d):
+    """首次初始化：建独立顶层「元素收藏」，下放几个预设分类，各放一个简单例子。
+    只在 element_fav_seeded 不为真时执行；用户之后删除分类/例子不会再自动补回。"""
+    changed = False
+    if not isinstance(d.get("element_favs"), list):
+        d["element_favs"] = []
+        changed = True
+    if d.get("element_fav_seeded"):
+        return changed
+    nodes = d.setdefault("nodes", [])
+    root = _el_fav_root_node(d)
+    if root is None:
+        rid = _el_uniq_node_id(nodes, "el_fav_root")
+        root = {"id": rid, "name": _ELEMENT_FAV_ROOT_NAME, "parent": "", "order": -1}
+        nodes.append(root)
+        changed = True
+    if root.get("kind") != _ELEMENT_FAV_ROOT_KIND:
+        root["kind"] = _ELEMENT_FAV_ROOT_KIND
+        changed = True
+    if root.get("name") != _ELEMENT_FAV_ROOT_NAME:
+        root["name"] = _ELEMENT_FAV_ROOT_NAME
+        changed = True
+    if root.get("parent"):
+        root["parent"] = ""
+        changed = True
+    children = [n for n in nodes if (n.get("parent") or "") == root["id"]]
+    maxord = max([int(n.get("order") or 0) for n in children] + [0])
+    favs = d["element_favs"]
+    for i, (base_id, cname, sample) in enumerate(_ELEMENT_FAV_PRESETS):
+        child = next((n for n in children if n.get("name") == cname), None)
+        if child is None:
+            cid = _el_uniq_node_id(nodes, base_id)
+            child = {"id": cid, "name": cname, "parent": root["id"], "order": maxord + i + 1}
+            nodes.append(child)
+            children.append(child)
+            changed = True
+        exists = any((f.get("parent") or "") == child["id"] and (f.get("name") or "") == sample["name"]
+                     for f in favs)
+        if not exists:
+            fid = _el_uniq_fav_id(favs, sample["id"])
+            favs.append({
+                "id": fid, "name": sample["name"], "prompt": sample["prompt"],
+                "description": sample["description"], "parent": child["id"],
+                "order": 0, "ts": int(__import__("time").time()),
+            })
+            changed = True
+    d["element_fav_seeded"] = True
+    return True
+
+
 def _uc_load(force=False):
     global _USER_CUSTOM
     with _USER_LOCK:
@@ -711,6 +843,19 @@ def _uc_load(force=False):
         except Exception:
             raw = {}
         d = _uc_migrate(raw)
+        try:
+            _need_seed = _uc_seed_element_favs(d)
+        except Exception:
+            _need_seed = False
+        if _need_seed:
+            try:
+                _p = _uc_path()
+                _tmp = _p + ".tmp"
+                with open(_tmp, "w", encoding="utf-8") as f:
+                    json.dump(d, f, ensure_ascii=False, indent=1)
+                os.replace(_tmp, _p)
+            except Exception:
+                pass
         if force:
             return d
         _USER_CUSTOM = d
@@ -778,6 +923,8 @@ def uc_del_node(nid):
                 changed = True
     d["nodes"] = [n for n in d["nodes"] if n.get("id") not in dead]
     d["tags"] = [t for t in d["tags"] if (t.get("parent") or "") not in dead]
+    if isinstance(d.get("element_favs"), list):
+        d["element_favs"] = [f for f in d["element_favs"] if (f.get("parent") or "") not in dead]
     _uc_save(d)
     return {"ok": True, "data": d}
 
@@ -1083,6 +1230,44 @@ def _apply_rename_zh(tm):
             v["zh"] = RENAME_ZH[z]
         elif "我的英雄学院" in z:
             v["zh"] = z.replace("我的英雄学院", "我的鬼子学院")
+
+
+def uc_add_element_fav(parent, name, prompt, description):
+    """收藏一个元素到「元素收藏」下指定子分类（parent 非法则落到根上）。"""
+    name = str(name or "").strip()[:200]
+    prompt = str(prompt or "").strip()[:4000]
+    description = str(description or "").strip()[:2000]
+    if not (name or prompt or description):
+        return {"ok": False, "error": "元素内容为空"}
+    d = _uc_load(force=True)
+    root = _el_fav_root_node(d)
+    if not root:
+        return {"ok": False, "error": "元素收藏未初始化"}
+    root_id = root.get("id")
+    parent = str(parent or "").strip()
+    if parent not in _el_fav_subtree_ids(d, root_id):
+        parent = root_id
+    favs = d.setdefault("element_favs", [])
+    for f in favs:
+        if ((f.get("parent") or "") == parent and (f.get("name") or "") == name
+                and (f.get("prompt") or "") == prompt and (f.get("description") or "") == description):
+            return {"ok": True, "id": f.get("id"), "existing": True, "data": d}
+    fid = _el_uniq_fav_id(favs, "ef_%d" % int(__import__("time").time() * 1000))
+    order = max([int(f.get("order") or 0) for f in favs if (f.get("parent") or "") == parent] + [-1]) + 1
+    favs.append({"id": fid, "name": name, "prompt": prompt, "description": description,
+                 "parent": parent, "order": order, "ts": int(__import__("time").time())})
+    _uc_save(d)
+    return {"ok": True, "id": fid, "data": d}
+
+
+def uc_del_element_fav(fid):
+    fid = str(fid or "").strip()
+    d = _uc_load(force=True)
+    before = len(d.get("element_favs") or [])
+    d["element_favs"] = [f for f in (d.get("element_favs") or []) if f.get("id") != fid]
+    if len(d["element_favs"]) != before:
+        _uc_save(d)
+    return {"ok": True, "removed": before - len(d["element_favs"]), "data": d}
 
 
 def list_tags(cat=None, group=None, sub=None, q="", page=1, page_size=60,
